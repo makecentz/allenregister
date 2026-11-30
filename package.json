@@ -14,6 +14,8 @@
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
     "@types/qrcode": "^1.5.6",
+    "grapesjs": "^0.23.9",
+    "grapesjs-mjml": "^1.0.8",
     "next": "16.4.6",
     "qrcode": "^1.5.4",
     "react": "19.3.0",
