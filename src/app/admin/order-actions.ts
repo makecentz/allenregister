@@ -127,7 +127,8 @@ export async function refundTicketOrder(formData: FormData) {
       { payment_intent: order.stripe_payment_intent_id, metadata: { allens_lane_ticket_order_id: order.id } },
       { idempotencyKey: `allens-lane-ticket-refund-${order.id}` },
     );
-    const admin = createAdminClient();
+    const { data: staffClaims } = await supabase.auth.getClaims();
+    const admin = createAdminClient(staffClaims?.claims?.sub);
     if (refund.status === "succeeded") {
       const { data, error } = await admin.rpc("finalize_ticket_order_refund", { p_ticket_order_id: order.id });
       if (error || data !== "refunded") throw new Error(error?.message ?? "Unable to finalize the ticket refund.");
