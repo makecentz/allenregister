@@ -7,8 +7,21 @@ export const instant = false;
 
 const colors = ["clay", "violet", "green", "red"];
 
-export default async function ShopPage() {
-  const products = await getPublishedCatalogItems("product");
+const categories = ["Supplies", "Merchandise"] as const;
+
+export default async function ShopPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string }>;
+}) {
+  const { category: requested } = await searchParams;
+  const category = categories.find(
+    (name) => name.toLowerCase() === requested?.toLowerCase(),
+  );
+  const allProducts = await getPublishedCatalogItems("product");
+  const products = category
+    ? allProducts.filter((product) => product.audience === category)
+    : allProducts;
   return (
     <SiteFrame>
       <main className="catalog-page">
@@ -20,10 +33,24 @@ export default async function ShopPage() {
             the rest of your art-center account.
           </p>
         </section>
-        <section className="catalog-tools" aria-label="Shop categories">
-          <span className="filter-pill active">All products</span>
-          <span className="filter-pill">Supplies</span>
-          <span className="filter-pill">Merchandise</span>
+        <section className="catalog-tools shop-filters" aria-label="Shop categories">
+          <Link
+            aria-current={category ? undefined : "page"}
+            className={`filter-pill${category ? "" : " active"}`}
+            href="/shop"
+          >
+            All products
+          </Link>
+          {categories.map((name) => (
+            <Link
+              aria-current={category === name ? "page" : undefined}
+              className={`filter-pill${category === name ? " active" : ""}`}
+              href={`/shop?category=${name.toLowerCase()}`}
+              key={name}
+            >
+              {name}
+            </Link>
+          ))}
           <Link className="filter-pill" href="/gift-certificates">
             Gift certificates
           </Link>
@@ -77,7 +104,11 @@ export default async function ShopPage() {
         ) : (
           <section className="shop-empty">
             <p className="eyebrow">Allens Lane shop</p>
-            <h2>No products are currently listed.</h2>
+            <h2>
+              {category
+                ? `No ${category.toLowerCase()} are listed right now.`
+                : "No products are currently listed."}
+            </h2>
             <p>
               Gift certificates are available now. Contact Allens Lane Art Center
               for current shop inventory.
