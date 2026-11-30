@@ -381,6 +381,12 @@ export default async function AdminPage() {
           <strong>Payment plans</strong>
           <span>Track monthly tuition payments</span>
         </Link>
+        {role.role === "admin" ? (
+          <Link href="/admin/audit-log">
+            <strong>Audit log</strong>
+            <span>See who changed what, and when</span>
+          </Link>
+        ) : null}
       </section>
       <section className="report-section">
         <div className="report-heading">
