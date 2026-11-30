@@ -15,6 +15,7 @@ import {
 import {
   PaymentOptionField,
   PromoCodeField,
+  AccountCreditField,
 } from "@/components/checkout-fields";
 
 export type CartItem = {
@@ -154,11 +155,13 @@ export function CartContents({
   signedIn,
   registrations = [],
   scholarshipPercent,
+  creditCents,
   returnTo,
 }: {
   signedIn?: boolean;
   registrations?: CartRegistration[];
   scholarshipPercent?: number | null;
+  creditCents?: number | null;
   returnTo?: "checkout";
 }) {
   const { items, removeItem, total } = useCart();
@@ -265,6 +268,7 @@ export function CartContents({
                             placeholder="ALAC-XXXX"
                           />
                         </label>
+                        <AccountCreditField availableCents={creditCents} />
                         <PaymentOptionField priceCents={item.priceCents} />
                         <button className="button">
                           Pay registration: {item.title}
@@ -305,6 +309,7 @@ export function CartContents({
                 placeholder="ALAC-XXXX"
               />
             </label>
+            <AccountCreditField availableCents={creditCents} />
             <button className="button button-primary">Pay securely</button>
           </form>
         ) : signedIn && !experienceItems.length ? (

@@ -139,7 +139,11 @@ export default async function AdminCustomersPage() {
         {customers.length ? (
           customers.map((customer) => (
             <div className="admin-table-row" key={customer.id}>
-              <strong>{customer.full_name || "Allens Lane customer"}</strong>
+              <strong>
+                <Link href={`/admin/account-credit?account=${customer.id}`}>
+                  {customer.full_name || "Allens Lane customer"}
+                </Link>
+              </strong>
               <span>{customer.confirmed}</span>
               <span>{customer.registrations}</span>
               <span>${(customer.purchases / 100).toFixed(2)}</span>

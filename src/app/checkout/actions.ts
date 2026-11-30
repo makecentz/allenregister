@@ -38,6 +38,22 @@ async function reserveGiftCertificate(
 
 type CheckoutTarget = { orderId?: string; registrationId?: string };
 
+// Holds the household's account credit against what is left to pay.
+async function reserveAccountCredit(
+  useCredit: boolean,
+  accountId: string,
+  target: CheckoutTarget,
+) {
+  if (!useCredit) return 0;
+  const { data, error } = await createAdminClient().rpc("reserve_account_credit", {
+    p_account_id: accountId,
+    p_order_id: target.orderId ?? null,
+    p_registration_id: target.registrationId ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return Number(data ?? 0);
+}
+
 type ReservedDiscounts = {
   promoCents: number;
   scholarshipCents: number;
@@ -75,20 +91,25 @@ async function releaseCheckoutHolds(target: CheckoutTarget) {
   };
   await admin.rpc("release_checkout_discounts", args);
   await admin.rpc("release_gift_certificate_redemption", args);
+  await admin.rpc("release_account_credit", args);
 }
 
 // Stripe Checkout accepts one discount per session, so promo codes,
-// scholarships and gift certificates are combined into a single coupon.
+// scholarships, gift certificates and account credit are combined into a
+// single coupon.
 async function createCheckoutDiscount(
   discounts: ReservedDiscounts,
   giftCents: number,
+  creditCents = 0,
 ) {
-  const amountOff = discounts.promoCents + discounts.scholarshipCents + giftCents;
+  const amountOff =
+    discounts.promoCents + discounts.scholarshipCents + giftCents + creditCents;
   if (amountOff <= 0) return undefined;
   const parts = [
     discounts.promoCents ? "Promo" : null,
     discounts.scholarshipCents ? "scholarship" : null,
     giftCents ? "gift certificate" : null,
+    creditCents ? "account credit" : null,
   ].filter(Boolean);
   const name = parts.join(", ").replace(/^./, (c) => c.toUpperCase());
   const coupon = await getStripe().coupons.create({
@@ -111,6 +132,7 @@ export async function beginRegistrationCheckout(formData: FormData) {
   const registrationId = value(formData, "registrationId");
   const giftCertificateCode = value(formData, "giftCertificateCode");
   const promoCode = value(formData, "promoCode");
+  const useCredit = value(formData, "useCredit") === "yes";
   const installments = paymentOption(formData);
   const returnPath = value(formData, "returnTo") === "checkout" ? "/checkout" : "/account";
   if (installments === undefined)
@@ -158,9 +180,16 @@ export async function beginRegistrationCheckout(formData: FormData) {
       registrationId,
     });
     const giftCents = gift?.amountCents ?? 0;
+    const creditCents = await reserveAccountCredit(useCredit, user.sub, {
+      registrationId,
+    });
     const netCents = Math.max(
       0,
-      held.price_cents - discounts.promoCents - discounts.scholarshipCents - giftCents,
+      held.price_cents -
+        discounts.promoCents -
+        discounts.scholarshipCents -
+        giftCents -
+        creditCents,
     );
     const title = held.title || "Allens Lane registration";
     let session;
@@ -242,7 +271,7 @@ export async function beginRegistrationCheckout(formData: FormData) {
         customer_email: user.email,
         client_reference_id: registrationId,
         metadata: { registration_id: registrationId, account_id: user.sub },
-        discounts: await createCheckoutDiscount(discounts, giftCents),
+        discounts: await createCheckoutDiscount(discounts, giftCents, creditCents),
         expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
         line_items: [
           {
@@ -332,6 +361,7 @@ export async function beginProductCheckout(formData: FormData) {
   const requestedItems = cartPurchasable(String(formData.get("cart") ?? ""));
   const giftCertificateCode = value(formData, "giftCertificateCode");
   const promoCode = value(formData, "promoCode");
+  const useCredit = value(formData, "useCredit") === "yes";
   if (!requestedItems)
     redirect("/cart?error=Your+cart+could+not+be+validated.+Please+try+again.");
 
@@ -410,6 +440,9 @@ export async function beginProductCheckout(formData: FormData) {
     const gift = await reserveGiftCertificate(giftCertificateCode, {
       orderId: order.id,
     });
+    const creditCents = await reserveAccountCredit(useCredit, user.sub, {
+      orderId: order.id,
+    });
     const session = await getStripe().checkout.sessions.create({
       mode: "payment",
       customer_email: user.email,
@@ -419,7 +452,11 @@ export async function beginProductCheckout(formData: FormData) {
         account_id: user.sub,
         order_type: "commerce",
       },
-      discounts: await createCheckoutDiscount(discounts, gift?.amountCents ?? 0),
+      discounts: await createCheckoutDiscount(
+        discounts,
+        gift?.amountCents ?? 0,
+        creditCents,
+      ),
       expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
       line_items: orderLines.map((item) => ({
         price_data: {

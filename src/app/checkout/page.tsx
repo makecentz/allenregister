@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CartContents } from "@/components/cart";
+import { accountCreditSummary } from "@/lib/account-credit";
 import { SiteFrame } from "@/components/site-frame";
 import { createClient } from "@/lib/supabase/server";
 import { activeScholarshipPercent } from "@/lib/scholarships";
@@ -51,6 +52,7 @@ export default async function CheckoutPage() {
     status: registration.status as "draft" | "confirmed",
   }));
   const scholarshipPercent = await activeScholarshipPercent(supabase, user.sub);
+  const credit = await accountCreditSummary(supabase, user.sub);
   return (
     <SiteFrame>
       <main className="cart-page">
@@ -60,6 +62,7 @@ export default async function CheckoutPage() {
           registrations={cartRegistrations}
           returnTo="checkout"
           scholarshipPercent={scholarshipPercent}
+          creditCents={credit?.availableCents ?? null}
         />
       </main>
     </SiteFrame>

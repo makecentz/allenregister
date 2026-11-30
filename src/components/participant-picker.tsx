@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ACCOUNT_HOLDER_PARTICIPANT_ID } from "@/lib/participant-constants";
+import { todayIso } from "@/lib/participant-validation";
 
 type Participant = {
   id: string;
@@ -96,6 +97,7 @@ export function ParticipantPicker({
                   firstName: event.target.value,
                 }))
               }
+              maxLength={100}
               required
               value={draft.firstName}
             />
@@ -111,13 +113,16 @@ export function ParticipantPicker({
                   lastName: event.target.value,
                 }))
               }
+              maxLength={100}
               required
               value={draft.lastName}
             />
           </label>
           <label>
-            Date of birth <span>(recommended for youth programs)</span>
+            Date of birth
             <input
+              max={todayIso()}
+              min="1900-01-01"
               name="birthDate"
               onChange={(event) =>
                 setDraft((current) => ({
@@ -125,6 +130,7 @@ export function ParticipantPicker({
                   birthDate: event.target.value,
                 }))
               }
+              required
               type="date"
               value={draft.birthDate}
             />

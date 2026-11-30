@@ -8,6 +8,7 @@ export const AUDIT_AREAS: Record<string, string> = {
   orders: "Shop orders",
   ticket_orders: "Ticket orders",
   ticket_exchanges: "Ticket exchanges",
+  account_credit_entries: "Account credit",
   mailer_settings: "Mailer settings",
   mailer_contacts: "Mailer contacts",
   mailer_segments: "Mailer segments",
