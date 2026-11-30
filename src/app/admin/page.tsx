@@ -321,6 +321,10 @@ export default async function AdminPage() {
           <strong>Box office</strong>
           <span>Sell tickets in person and exchange tickets</span>
         </Link>
+        <Link href="/admin/account-credit">
+          <strong>Account credit</strong>
+          <span>Turn unused classes into household credit</span>
+        </Link>
         <Link href="/admin/mailer">
           <strong>Allens Lane Mailer</strong>
           <span>Newsletters, automations and the mailing list</span>

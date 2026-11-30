@@ -11,6 +11,7 @@ import {
   withdrawScholarship,
 } from "@/app/account/actions";
 import {
+  AccountCreditField,
   PaymentOptionField,
   PromoCodeField,
 } from "@/components/checkout-fields";
@@ -21,6 +22,8 @@ import {
 } from "@/lib/scholarships";
 import { withdrawFromWaitlist } from "@/app/waitlist/actions";
 import { isMembershipActive } from "@/lib/membership-status";
+import { todayIso } from "@/lib/participant-validation";
+import { CREDIT_KIND_LABELS, accountCreditSummary } from "@/lib/account-credit";
 
 export const instant = false;
 
@@ -122,6 +125,15 @@ export default async function AccountPage({
     .eq("account_id", user.sub)
     .in("status", ["active", "past_due", "completed"])
     .order("created_at", { ascending: false });
+  const [credit, { data: creditEntries }] = await Promise.all([
+    accountCreditSummary(supabase, user.sub),
+    supabase
+      .from("account_credit_entries")
+      .select("id,amount_cents,kind,note,created_at,source:registrations!account_credit_entries_source_registration_id_fkey(catalog_items(title))")
+      .eq("account_id", user.sub)
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
   const money = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
@@ -195,6 +207,7 @@ export default async function AccountPage({
                             placeholder="ALAC-XXXX"
                           />
                         </label>
+                        <AccountCreditField availableCents={credit.availableCents} />
                         <PaymentOptionField
                           priceCents={registration.price_cents}
                         />
@@ -286,7 +299,10 @@ export default async function AccountPage({
                   Date of birth
                   <input
                     defaultValue={participant.birth_date ?? ""}
+                    max={todayIso()}
+                    min="1900-01-01"
                     name="birthDate"
+                    required
                     type="date"
                   />
                 </label>
@@ -298,15 +314,15 @@ export default async function AccountPage({
             <p className="eyebrow">Add participant</p>
             <label>
               First name
-              <input name="firstName" required />
+              <input autoComplete="off" maxLength={100} name="firstName" required />
             </label>
             <label>
               Last name
-              <input name="lastName" required />
+              <input autoComplete="off" maxLength={100} name="lastName" required />
             </label>
             <label>
               Date of birth
-              <input name="birthDate" type="date" />
+              <input max={todayIso()} min="1900-01-01" name="birthDate" required type="date" />
             </label>
             <button className="button button-primary">Add participant</button>
           </form>
@@ -648,6 +664,38 @@ export default async function AccountPage({
             </form>
           ) : null}
         </section>
+        {creditEntries?.length ? (
+        <section className="account-purchases" id="account-credit">
+          <p className="eyebrow">Account credit</p>
+          <h2>Household credit: {money.format(credit.balanceCents / 100)}</h2>
+          <p>
+            Credit from classes you could not use. It can pay for any class or
+            camp for anyone in your household, a shop item or a membership.
+            Tick “Use my account credit” at checkout.
+          </p>
+          <div className="registration-list">
+              {creditEntries.map((entry) => {
+                const source = (entry.source as { catalog_items?: { title?: string } | null } | null)
+                  ?.catalog_items?.title;
+                return (
+                  <div className="registration-entry" key={entry.id}>
+                    <strong>
+                      {entry.amount_cents > 0 ? "+" : "−"}
+                      {money.format(Math.abs(entry.amount_cents) / 100)}
+                    </strong>{" "}
+                    {CREDIT_KIND_LABELS[entry.kind] ?? entry.kind}
+                    {source ? `: ${source}` : ""}
+                    <br />
+                    <span className="registration-status">
+                      {shortDate.format(new Date(entry.created_at))}
+                      {entry.note && entry.kind !== "checkout" ? ` · ${entry.note}` : ""}
+                    </span>
+                  </div>
+                );
+              })}
+          </div>
+        </section>
+        ) : null}
         <section className="account-purchases">
           <p className="eyebrow">Gift certificates</p>
           <h2>Your gift certificates</h2>

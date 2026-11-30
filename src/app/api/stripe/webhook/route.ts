@@ -72,6 +72,14 @@ export async function POST(request: Request) {
           return new NextResponse("Unable to apply gift certificate", {
             status: 500,
           });
+        const { error: creditError } = await createAdminClient().rpc(
+          "finalize_account_credit",
+          { p_order_id: null, p_registration_id: registrationId },
+        );
+        if (creditError)
+          return new NextResponse("Unable to apply account credit", {
+            status: 500,
+          });
         const { error: discountError } = await createAdminClient().rpc(
           "finalize_checkout_discounts",
           { p_order_id: null, p_registration_id: registrationId },
@@ -152,6 +160,10 @@ export async function POST(request: Request) {
             p_order_id: orderId,
             p_registration_id: null,
           });
+          await createAdminClient().rpc("release_account_credit", {
+            p_order_id: orderId,
+            p_registration_id: null,
+          });
           await createAdminClient().rpc("release_checkout_discounts", {
             p_order_id: orderId,
             p_registration_id: null,
@@ -171,6 +183,14 @@ export async function POST(request: Request) {
           );
           if (giftError)
             return new NextResponse("Unable to apply gift certificate", {
+              status: 500,
+            });
+          const { error: creditError } = await createAdminClient().rpc(
+            "finalize_account_credit",
+            { p_order_id: orderId, p_registration_id: null },
+          );
+          if (creditError)
+            return new NextResponse("Unable to apply account credit", {
               status: 500,
             });
           if (String(data) === "paid") {
@@ -336,6 +356,10 @@ export async function POST(request: Request) {
         p_order_id: null,
         p_registration_id: registrationId,
       });
+      await createAdminClient().rpc("release_account_credit", {
+        p_order_id: null,
+        p_registration_id: registrationId,
+      });
       await createAdminClient().rpc("release_checkout_discounts", {
         p_order_id: null,
         p_registration_id: registrationId,
@@ -354,6 +378,10 @@ export async function POST(request: Request) {
         .eq("status", "pending_payment")
         .eq("stripe_checkout_session_id", session.id);
       await createAdminClient().rpc("release_gift_certificate_redemption", {
+        p_order_id: orderId,
+        p_registration_id: null,
+      });
+      await createAdminClient().rpc("release_account_credit", {
         p_order_id: orderId,
         p_registration_id: null,
       });

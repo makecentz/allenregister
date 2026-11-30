@@ -51,3 +51,15 @@ export function PaymentOptionField({ priceCents }: { priceCents: number }) {
     </fieldset>
   );
 }
+
+// Lets a family spend household account credit. Credit covers what is left
+// after promo codes, scholarships and gift certificates.
+export function AccountCreditField({ availableCents }: { availableCents?: number | null }) {
+  if (!availableCents || availableCents <= 0) return null;
+  return (
+    <label className="check-label account-credit-field">
+      <input defaultChecked name="useCredit" type="checkbox" value="yes" /> Use my
+      account credit ({money.format(availableCents / 100)} available)
+    </label>
+  );
+}

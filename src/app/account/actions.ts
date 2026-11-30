@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { participantProblem } from "@/lib/participant-validation";
 import { accountHolderName } from "@/lib/participants";
 import { INCOME_RANGES, REQUESTED_PERCENTS } from "@/lib/scholarships";
 
@@ -54,9 +55,9 @@ export async function saveParticipant(formData: FormData) {
   const id = field(formData, "participantId");
   const firstName = field(formData, "firstName");
   const lastName = field(formData, "lastName");
-  const birthDate = field(formData, "birthDate") || null;
-  if (!firstName || !lastName)
-    redirect("/account?error=Each+participant+needs+a+first+and+last+name.");
+  const birthDate = field(formData, "birthDate");
+  const problem = participantProblem({ firstName, lastName, birthDate });
+  if (problem) redirect(`/account?error=${encodeURIComponent(problem)}`);
   const { supabase, userId } = await accountClient();
   const payload = {
     first_name: firstName,

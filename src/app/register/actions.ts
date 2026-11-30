@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   resolveAccountHolderParticipant,
 } from "@/lib/participants";
+import { participantProblem } from "@/lib/participant-validation";
 import { ACCOUNT_HOLDER_PARTICIPANT_ID } from "@/lib/participant-constants";
 
 function value(formData: FormData, key: string) {
@@ -15,7 +16,7 @@ export async function startRegistration(formData: FormData) {
   const catalogItemId = value(formData, "catalogItemId");
   const firstName = value(formData, "firstName");
   const lastName = value(formData, "lastName");
-  const birthDate = value(formData, "birthDate") || null;
+  const birthDate = value(formData, "birthDate");
   const existingParticipantId = value(formData, "participantId");
   const next = value(formData, "next");
   const waitlistEntryId = value(formData, "waitlistEntryId");
@@ -24,6 +25,10 @@ export async function startRegistration(formData: FormData) {
     redirect(
       `/register/${catalogItemId}?error=Choose+a+saved+participant+or+complete+the+participant+details.`,
     );
+  if (!existingParticipantId) {
+    const problem = participantProblem({ firstName, lastName, birthDate });
+    if (problem) redirect(`/register/${catalogItemId}?error=${encodeURIComponent(problem)}`);
+  }
 
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();

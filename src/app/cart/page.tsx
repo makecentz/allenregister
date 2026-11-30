@@ -1,4 +1,5 @@
 import { CartContents } from "@/components/cart";
+import { accountCreditSummary } from "@/lib/account-credit";
 import { SiteFrame } from "@/components/site-frame";
 import { createClient } from "@/lib/supabase/server";
 import { activeScholarshipPercent } from "@/lib/scholarships";
@@ -24,6 +25,7 @@ export default async function CartPage() {
   const scholarshipPercent = user
     ? await activeScholarshipPercent(supabase, user.sub)
     : null;
+  const credit = user ? await accountCreditSummary(supabase, user.sub) : null;
   return (
     <SiteFrame>
       <main className="cart-page">
@@ -32,6 +34,7 @@ export default async function CartPage() {
           signedIn={Boolean(user)}
           registrations={cartRegistrations}
           scholarshipPercent={scholarshipPercent}
+          creditCents={credit?.availableCents ?? null}
         />
       </main>
     </SiteFrame>
