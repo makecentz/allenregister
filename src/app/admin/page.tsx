@@ -317,6 +317,10 @@ export default async function AdminPage() {
           <strong>Ticket orders</strong>
           <span>Review sales and attendance</span>
         </Link>
+        <Link href="/admin/box-office">
+          <strong>Box office</strong>
+          <span>Sell tickets in person and exchange tickets</span>
+        </Link>
         <Link href="/admin/check-in">
           <strong>Check-in</strong>
           <span>Scan or enter ticket codes</span>

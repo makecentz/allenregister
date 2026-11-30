@@ -1,0 +1,264 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { sendTicketCodesEmail } from "@/lib/box-office";
+import { getStripe } from "@/lib/stripe";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+function text(formData: FormData, name: string) {
+  return String(formData.get(name) ?? "").trim();
+}
+
+async function requireStaff(next: string) {
+  const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims;
+  if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
+  const { data: role } = await supabase
+    .from("staff_roles")
+    .select("role")
+    .eq("user_id", user.sub)
+    .maybeSingle();
+  if (!role) redirect("/admin?error=You+do+not+have+access+to+that+page.");
+  return { supabase, userId: user.sub };
+}
+
+function errorUrl(path: string, message: string) {
+  const separator = path.includes("?") ? "&" : "?";
+  return `${path}${separator}error=${encodeURIComponent(message)}`;
+}
+
+export async function sellBoxOfficeTickets(formData: FormData) {
+  const sessionId = text(formData, "sessionId");
+  const back = `/admin/box-office?session=${encodeURIComponent(sessionId)}`;
+  const { supabase, userId } = await requireStaff(back);
+  const paymentMethod = text(formData, "paymentMethod");
+  const items = formData
+    .getAll("ticketTypeId")
+    .map(String)
+    .map((ticketTypeId) => ({
+      ticket_type_id: ticketTypeId,
+      quantity: Number(text(formData, `quantity-${ticketTypeId}`) || 0),
+    }))
+    .filter((item) => item.quantity !== 0);
+  if (!items.length) redirect(errorUrl(back, "Choose at least one ticket."));
+  if (items.some((item) => !Number.isInteger(item.quantity)))
+    redirect(errorUrl(back, "Ticket quantities must be whole numbers."));
+
+  const { data: orderId, error } = await supabase.rpc(
+    "create_box_office_order",
+    {
+      p_session_id: sessionId,
+      p_items: items,
+      p_payment_method: paymentMethod,
+      p_buyer_name: text(formData, "buyerName"),
+      p_buyer_email: text(formData, "buyerEmail"),
+      p_note: text(formData, "note"),
+    },
+  );
+  if (error || !orderId)
+    redirect(errorUrl(back, error?.message ?? "Unable to record the sale."));
+
+  if (paymentMethod !== "stripe") {
+    await sendTicketCodesEmail(
+      orderId,
+      "Thank you for buying tickets at the Allens Lane box office. Your tickets are below.",
+    );
+    revalidatePath("/admin/box-office");
+    revalidatePath("/admin/ticket-orders");
+    redirect(
+      `/admin/ticket-orders/${orderId}?message=${encodeURIComponent("Sale recorded and tickets issued.")}`,
+    );
+  }
+
+  // Card through Stripe: the customer enters their card on Stripe's page on
+  // this device. Tickets are issued when the Stripe webhook confirms payment.
+  const origin = (await headers()).get("origin");
+  const admin = createAdminClient(userId);
+  const { data: order } = await admin
+    .from("ticket_orders")
+    .select("id,total_cents,buyer_email,catalog_sessions(catalog_items(title))")
+    .eq("id", orderId)
+    .maybeSingle();
+  const { data: tickets } = await admin
+    .from("tickets")
+    .select("ticket_type_id,ticket_types(name,price_cents)")
+    .eq("ticket_order_id", orderId);
+  const lines = new Map<string, { name: string; price: number; quantity: number }>();
+  for (const ticket of (tickets ?? []) as unknown as {
+    ticket_type_id: string;
+    ticket_types: { name?: string; price_cents?: number } | null;
+  }[]) {
+    const line = lines.get(ticket.ticket_type_id) ?? {
+      name: ticket.ticket_types?.name ?? "Admission",
+      price: ticket.ticket_types?.price_cents ?? 0,
+      quantity: 0,
+    };
+    line.quantity += 1;
+    lines.set(ticket.ticket_type_id, line);
+  }
+  const title =
+    (order?.catalog_sessions as unknown as {
+      catalog_items?: { title?: string } | null;
+    } | null)?.catalog_items?.title ?? "Allens Lane event";
+  let checkoutUrl: string | null = null;
+  let checkoutError: string | null = null;
+  try {
+    if (!origin || !order) throw new Error("Unable to start card checkout.");
+    const session = await getStripe().checkout.sessions.create({
+      mode: "payment",
+      customer_email: order.buyer_email ?? undefined,
+      metadata: { ticket_order_id: order.id, order_type: "ticket" },
+      line_items: [...lines.values()]
+        .filter((line) => line.price > 0)
+        .map((line) => ({
+          quantity: line.quantity,
+          price_data: {
+            currency: "usd",
+            unit_amount: line.price,
+            product_data: { name: `${title}: ${line.name}` },
+          },
+        })),
+      success_url: `${origin}/admin/ticket-orders/${order.id}?message=${encodeURIComponent("Card payment received. Tickets are issued once Stripe confirms it, usually within a few seconds.")}`,
+      cancel_url: `${origin}/admin/ticket-orders/${order.id}?error=${encodeURIComponent("Card payment was cancelled. No tickets were issued.")}`,
+    });
+    checkoutUrl = session.url;
+  } catch (stripeError) {
+    checkoutError =
+      stripeError instanceof Error
+        ? stripeError.message
+        : "Unable to start card checkout.";
+  }
+  if (!checkoutUrl) {
+    await admin
+      .from("ticket_orders")
+      .update({ status: "cancelled", updated_at: new Date().toISOString() })
+      .eq("id", orderId)
+      .eq("status", "pending_payment");
+    redirect(errorUrl(back, checkoutError ?? "Unable to start card checkout."));
+  }
+  redirect(checkoutUrl);
+}
+
+export async function cancelPendingBoxOfficeOrder(formData: FormData) {
+  const orderId = text(formData, "orderId");
+  const back = `/admin/ticket-orders/${orderId}`;
+  const { userId } = await requireStaff(back);
+  const { data, error } = await createAdminClient(userId)
+    .from("ticket_orders")
+    .update({ status: "cancelled", updated_at: new Date().toISOString() })
+    .eq("id", orderId)
+    .eq("sales_channel", "box_office")
+    .eq("status", "pending_payment")
+    .select("id")
+    .maybeSingle();
+  if (error || !data)
+    redirect(errorUrl(back, error?.message ?? "That sale is no longer waiting for payment."));
+  revalidatePath("/admin/box-office");
+  redirect(`${back}?message=Unpaid+sale+cancelled.`);
+}
+
+export async function voidBoxOfficeOrder(formData: FormData) {
+  const orderId = text(formData, "orderId");
+  const back = `/admin/ticket-orders/${orderId}`;
+  const { supabase } = await requireStaff(back);
+  const { data, error } = await supabase.rpc("void_box_office_order", {
+    p_order_id: orderId,
+    p_note: text(formData, "note"),
+  });
+  const reasons: Record<string, string> = {
+    not_voidable:
+      "Only paid cash, check, other-card or complimentary box office sales can be voided. Refund Stripe card sales from Ticket orders.",
+    checked_in: "Tickets on this sale have already been checked in.",
+    exchanged: "Some tickets on this sale were exchanged, so it cannot be voided.",
+  };
+  if (error || data !== "voided")
+    redirect(errorUrl(back, error?.message ?? reasons[String(data)] ?? "Unable to void the sale."));
+  revalidatePath("/admin/box-office");
+  revalidatePath("/admin/ticket-orders");
+  redirect(
+    `${back}?message=${encodeURIComponent("Sale voided and seats released. Return the payment to the customer.")}`,
+  );
+}
+
+export async function exchangeTickets(formData: FormData) {
+  const orderId = text(formData, "orderId");
+  const back = `/admin/ticket-orders/${orderId}`;
+  const { supabase, userId } = await requireStaff(back);
+  const ticketIds = formData.getAll("ticketId").map(String).filter(Boolean);
+  const newTicketTypeId = text(formData, "newTicketTypeId");
+  if (!ticketIds.length)
+    redirect(errorUrl(back, "Choose the tickets to exchange."));
+  if (!newTicketTypeId)
+    redirect(errorUrl(back, "Choose the new date or ticket type."));
+
+  const { data, error } = await supabase.rpc("exchange_tickets", {
+    p_ticket_ids: ticketIds,
+    p_new_ticket_type_id: newTicketTypeId,
+    p_settlement: text(formData, "settlement") || "none",
+    p_note: text(formData, "note"),
+  });
+  if (error || !data)
+    redirect(errorUrl(back, error?.message ?? "Unable to exchange the tickets."));
+  const result = data as {
+    exchange_id: string;
+    order_id: string;
+    difference_cents: number;
+    settlement: string;
+  };
+
+  let refundProblem: string | null = null;
+  if (result.settlement === "stripe_refund" && result.difference_cents < 0) {
+    const admin = createAdminClient(userId);
+    const { data: original } = await admin
+      .from("ticket_orders")
+      .select("stripe_payment_intent_id")
+      .eq("id", orderId)
+      .maybeSingle();
+    try {
+      if (!original?.stripe_payment_intent_id)
+        throw new Error("The original Stripe payment was not found.");
+      const refund = await getStripe().refunds.create(
+        {
+          payment_intent: original.stripe_payment_intent_id,
+          amount: -result.difference_cents,
+          metadata: {
+            allens_lane_ticket_exchange_id: result.exchange_id,
+          },
+        },
+        { idempotencyKey: `allens-lane-ticket-exchange-${result.exchange_id}` },
+      );
+      await admin
+        .from("ticket_exchanges")
+        .update({ stripe_refund_id: refund.id })
+        .eq("id", result.exchange_id);
+    } catch (stripeError) {
+      refundProblem =
+        stripeError instanceof Error
+          ? stripeError.message
+          : "Stripe could not create the refund.";
+    }
+  }
+
+  await sendTicketCodesEmail(
+    result.order_id,
+    "Your Allens Lane tickets were exchanged. Your new tickets are below, and your old ticket codes no longer work.",
+  );
+  revalidatePath("/admin/ticket-orders");
+  revalidatePath("/admin/check-in");
+  revalidatePath("/account");
+  const newOrderPath = `/admin/ticket-orders/${result.order_id}`;
+  if (refundProblem)
+    redirect(
+      errorUrl(
+        newOrderPath,
+        `The exchange is done, but the refund of the difference failed (${refundProblem}). Refund it from the Stripe dashboard.`,
+      ),
+    );
+  redirect(
+    `${newOrderPath}?message=${encodeURIComponent("Tickets exchanged. The new tickets are below.")}`,
+  );
+}

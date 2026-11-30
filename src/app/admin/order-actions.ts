@@ -121,6 +121,13 @@ export async function refundTicketOrder(formData: FormData) {
     .eq("status", "checked_in");
   if (checkedInCount)
     redirect("/admin/ticket-orders?error=Tickets+that+have+been+checked+in+cannot+be+refunded+from+the+portal.");
+  const { count: exchangedCount } = await supabase
+    .from("tickets")
+    .select("id", { count: "exact", head: true })
+    .eq("ticket_order_id", order.id)
+    .eq("status", "exchanged");
+  if (exchangedCount)
+    redirect("/admin/ticket-orders?error=Some+tickets+on+this+order+were+exchanged,+so+it+cannot+be+refunded+in+full.+Refund+from+the+Stripe+dashboard+if+needed.");
 
   try {
     const refund = await getStripe().refunds.create(

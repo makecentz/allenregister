@@ -11,7 +11,7 @@ type CustomerOrder = {
   subtotal_cents: number;
 };
 type CustomerTicketOrder = {
-  account_id: string;
+  account_id: string | null;
   status: string;
   total_cents: number;
 };
@@ -49,7 +49,7 @@ export default async function AdminCustomersPage() {
       ...orderRows.map((row) => row.account_id),
       ...ticketRows.map((row) => row.account_id),
     ]),
-  ];
+  ].filter((id): id is string => Boolean(id));
   const { data: profiles } = accountIds.length
     ? await supabase
         .from("profiles")
