@@ -4,7 +4,21 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { beginRegistrationCheckout } from "@/app/checkout/actions";
 import { SiteFrame } from "@/components/site-frame";
-import { saveParticipant, saveProfile } from "@/app/account/actions";
+import {
+  applyForScholarship,
+  saveParticipant,
+  saveProfile,
+  withdrawScholarship,
+} from "@/app/account/actions";
+import {
+  PaymentOptionField,
+  PromoCodeField,
+} from "@/components/checkout-fields";
+import {
+  INCOME_RANGES,
+  REQUESTED_PERCENTS,
+  todayIsoDate,
+} from "@/lib/scholarships";
 import { withdrawFromWaitlist } from "@/app/waitlist/actions";
 import { isMembershipActive } from "@/lib/membership-status";
 
@@ -47,7 +61,7 @@ export default async function AccountPage({
 
   const { data: registrations } = await supabase
     .from("registrations")
-    .select("id,status,created_at,catalog_items(title,item_type)")
+    .select("id,status,price_cents,created_at,catalog_items(title,item_type)")
     .eq("account_id", user.sub)
     .order("created_at", { ascending: false });
   const { data: orders } = await supabase
@@ -93,6 +107,30 @@ export default async function AccountPage({
     .eq("account_id", user.sub)
     .in("status", ["waiting", "offered"])
     .order("created_at", { ascending: true });
+  const { data: scholarships } = await supabase
+    .from("scholarships")
+    .select(
+      "id,status,requested_percent,award_percent,award_budget_cents,used_cents,valid_until,program_interest,income_range,staff_note,created_at",
+    )
+    .eq("account_id", user.sub)
+    .order("created_at", { ascending: false });
+  const { data: paymentPlans } = await supabase
+    .from("payment_plans")
+    .select(
+      "id,status,total_cents,installment_count,installment_cents,paid_count,paid_cents,next_payment_at,created_at,registrations(catalog_items(title))",
+    )
+    .eq("account_id", user.sub)
+    .in("status", ["active", "past_due", "completed"])
+    .order("created_at", { ascending: false });
+  const money = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+  });
+  const shortDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
+  const today = todayIsoDate();
+  const hasPendingScholarship = (scholarships ?? []).some(
+    (scholarship) => scholarship.status === "submitted",
+  );
   const memberships = (membershipRecords ?? []).map((membership) => ({
     ...membership,
     isActive: isMembershipActive(membership.status, membership.expires_at),
@@ -148,6 +186,7 @@ export default async function AccountPage({
                           name="registrationId"
                           value={registration.id}
                         />
+                        <PromoCodeField />
                         <label className="gift-code-field">
                           Gift certificate code <span>(optional)</span>
                           <input
@@ -156,6 +195,9 @@ export default async function AccountPage({
                             placeholder="ALAC-XXXX"
                           />
                         </label>
+                        <PaymentOptionField
+                          priceCents={registration.price_cents}
+                        />
                         <button className="button button-primary">
                           Pay tuition
                         </button>
@@ -407,6 +449,204 @@ export default async function AccountPage({
           ) : (
             <p>You have not placed an order yet.</p>
           )}
+        </section>
+        <section className="account-purchases" id="payment-plans">
+          <p className="eyebrow">Payment plans</p>
+          <h2>Your payment plans</h2>
+          {paymentPlans?.length ? (
+            <div className="registration-list">
+              {paymentPlans.map((plan) => {
+                const registration = plan.registrations as {
+                  catalog_items?: { title?: string } | null;
+                } | null;
+                return (
+                  <div className="registration-entry" key={plan.id}>
+                    <strong>
+                      {registration?.catalog_items?.title ??
+                        "Allens Lane registration"}
+                    </strong>
+                    <br />
+                    <span className="registration-status">
+                      {plan.status === "past_due"
+                        ? "payment needed"
+                        : plan.status}{" "}
+                      · {plan.paid_count} of {plan.installment_count} payments
+                      made · {money.format(plan.paid_cents / 100)} of{" "}
+                      {money.format(plan.total_cents / 100)}
+                    </span>
+                    <span className="plan-progress" aria-hidden="true">
+                      <i
+                        style={{
+                          width: `${Math.min(100, Math.round((plan.paid_cents / plan.total_cents) * 100))}%`,
+                        }}
+                      />
+                    </span>
+                    {plan.next_payment_at && plan.status !== "completed" ? (
+                      <span>
+                        Next payment of about{" "}
+                        {money.format(plan.installment_cents / 100)} on{" "}
+                        {shortDate.format(new Date(plan.next_payment_at))}
+                      </span>
+                    ) : null}
+                    {plan.status === "past_due" ? (
+                      <p className="form-error">
+                        Your last payment did not go through. Stripe will try
+                        again automatically, or contact Allens Lane for help.
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p>
+              Classes and camp sessions of $100 or more can be split into 2 or 3
+              monthly payments at checkout.
+            </p>
+          )}
+        </section>
+        <section className="account-purchases" id="scholarships">
+          <p className="eyebrow">Financial assistance</p>
+          <h2>Scholarships</h2>
+          {scholarships?.length ? (
+            <div className="registration-list">
+              {scholarships.map((scholarship) => {
+                const remainingCents = Math.max(
+                  0,
+                  (scholarship.award_budget_cents ?? 0) -
+                    scholarship.used_cents,
+                );
+                const expired =
+                  scholarship.status === "approved" &&
+                  !!scholarship.valid_until &&
+                  scholarship.valid_until < today;
+                return (
+                  <div className="registration-entry" key={scholarship.id}>
+                    <strong>
+                      {scholarship.status === "approved"
+                        ? `${scholarship.award_percent}% scholarship`
+                        : `Application for ${scholarship.requested_percent}% assistance`}
+                    </strong>
+                    <br />
+                    <span className="registration-status">
+                      {scholarship.status === "submitted"
+                        ? "under review"
+                        : expired
+                          ? "expired"
+                          : scholarship.status}{" "}
+                      · submitted{" "}
+                      {shortDate.format(new Date(scholarship.created_at))}
+                    </span>
+                    {scholarship.status === "approved" && !expired ? (
+                      <p>
+                        {money.format(remainingCents / 100)} of{" "}
+                        {money.format(
+                          (scholarship.award_budget_cents ?? 0) / 100,
+                        )}{" "}
+                        remaining, valid through{" "}
+                        {shortDate.format(
+                          new Date(`${scholarship.valid_until}T12:00:00`),
+                        )}
+                        . It is applied automatically when you pay for a class
+                        or camp.
+                      </p>
+                    ) : null}
+                    {scholarship.staff_note &&
+                    scholarship.status !== "submitted" ? (
+                      <p>Note from Allens Lane: {scholarship.staff_note}</p>
+                    ) : null}
+                    {scholarship.status === "submitted" ? (
+                      <form action={withdrawScholarship}>
+                        <input
+                          name="scholarshipId"
+                          type="hidden"
+                          value={scholarship.id}
+                        />
+                        <button className="button">Withdraw application</button>
+                      </form>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p>
+              Allens Lane offers need-based scholarships for classes and camp.
+              Applications are private and reviewed by Allens Lane staff.
+            </p>
+          )}
+          {!hasPendingScholarship ? (
+            <form action={applyForScholarship} className="account-form">
+              <h3>Apply for a scholarship</h3>
+              <div className="account-form-grid">
+                <label>
+                  Who is this for?
+                  <select name="participantId" defaultValue="">
+                    <option value="">Our whole household</option>
+                    {(participants ?? []).map((participant) => (
+                      <option key={participant.id} value={participant.id}>
+                        {participant.first_name} {participant.last_name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Class or camp of interest
+                  <input
+                    maxLength={200}
+                    name="programInterest"
+                    placeholder="e.g. Summer camp week 2"
+                  />
+                </label>
+                <label>
+                  Household size
+                  <input
+                    max={20}
+                    min={1}
+                    name="householdSize"
+                    required
+                    type="number"
+                  />
+                </label>
+                <label>
+                  Annual household income
+                  <select name="incomeRange" required defaultValue="">
+                    <option disabled value="">
+                      Choose a range
+                    </option>
+                    {INCOME_RANGES.map((range) => (
+                      <option key={range.value} value={range.value}>
+                        {range.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Assistance requested
+                  <select name="requestedPercent" required defaultValue="50">
+                    {REQUESTED_PERCENTS.map((percent) => (
+                      <option key={percent} value={percent}>
+                        {percent}% of tuition
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <label>
+                Tell us a little about your request
+                <textarea
+                  maxLength={2000}
+                  minLength={20}
+                  name="reason"
+                  required
+                  rows={4}
+                />
+              </label>
+              <button className="button button-primary">
+                Submit application
+              </button>
+            </form>
+          ) : null}
         </section>
         <section className="account-purchases">
           <p className="eyebrow">Gift certificates</p>

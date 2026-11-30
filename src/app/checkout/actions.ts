@@ -5,6 +5,11 @@ import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe";
+import {
+  isPaymentPlanOption,
+  paymentPlanAvailable,
+  splitInstallments,
+} from "@/lib/payment-plans";
 
 function value(formData: FormData, name: string) {
   return String(formData.get(name) ?? "").trim();
@@ -31,19 +36,85 @@ async function reserveGiftCertificate(
   return { amountCents: Number(reservation.amount_cents) };
 }
 
-async function createGiftDiscount(amountCents: number, code: string) {
+type CheckoutTarget = { orderId?: string; registrationId?: string };
+
+type ReservedDiscounts = {
+  promoCents: number;
+  scholarshipCents: number;
+  promoLabel: string | null;
+};
+
+async function reserveDiscounts(
+  accountId: string,
+  target: CheckoutTarget,
+  promoCode: string,
+): Promise<ReservedDiscounts> {
+  const { data, error } = await createAdminClient().rpc(
+    "reserve_checkout_discounts",
+    {
+      p_account_id: accountId,
+      p_order_id: target.orderId ?? null,
+      p_registration_id: target.registrationId ?? null,
+      p_promo_code: promoCode || null,
+    },
+  );
+  if (error) throw new Error(error.message);
+  const row = Array.isArray(data) ? data[0] : null;
+  return {
+    promoCents: Number(row?.promo_cents ?? 0),
+    scholarshipCents: Number(row?.scholarship_cents ?? 0),
+    promoLabel: row?.promo_label ?? null,
+  };
+}
+
+async function releaseCheckoutHolds(target: CheckoutTarget) {
+  const admin = createAdminClient();
+  const args = {
+    p_order_id: target.orderId ?? null,
+    p_registration_id: target.registrationId ?? null,
+  };
+  await admin.rpc("release_checkout_discounts", args);
+  await admin.rpc("release_gift_certificate_redemption", args);
+}
+
+// Stripe Checkout accepts one discount per session, so promo codes,
+// scholarships and gift certificates are combined into a single coupon.
+async function createCheckoutDiscount(
+  discounts: ReservedDiscounts,
+  giftCents: number,
+) {
+  const amountOff = discounts.promoCents + discounts.scholarshipCents + giftCents;
+  if (amountOff <= 0) return undefined;
+  const parts = [
+    discounts.promoCents ? "Promo" : null,
+    discounts.scholarshipCents ? "scholarship" : null,
+    giftCents ? "gift certificate" : null,
+  ].filter(Boolean);
+  const name = parts.join(", ").replace(/^./, (c) => c.toUpperCase());
   const coupon = await getStripe().coupons.create({
-    amount_off: amountCents,
+    amount_off: amountOff,
     currency: "usd",
     duration: "once",
-    name: `Allens Lane gift certificate ${code.toUpperCase()}`,
+    name: name.slice(0, 40),
   });
   return [{ coupon: coupon.id }];
+}
+
+function paymentOption(formData: FormData) {
+  const option = value(formData, "paymentOption");
+  if (!option || option === "full") return null;
+  const count = Number(option);
+  return isPaymentPlanOption(count) ? count : undefined;
 }
 
 export async function beginRegistrationCheckout(formData: FormData) {
   const registrationId = value(formData, "registrationId");
   const giftCertificateCode = value(formData, "giftCertificateCode");
+  const promoCode = value(formData, "promoCode");
+  const installments = paymentOption(formData);
+  const returnPath = value(formData, "returnTo") === "checkout" ? "/checkout" : "/account";
+  if (installments === undefined)
+    redirect(`${returnPath}?error=Please+choose+a+valid+payment+option.`);
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
@@ -56,71 +127,164 @@ export async function beginRegistrationCheckout(formData: FormData) {
   const held = Array.isArray(heldRows) ? heldRows[0] : null;
   if (holdError || !held)
     redirect(
-      `/account?error=${encodeURIComponent(holdError?.message ?? "This registration is not available for checkout.")}`,
+      `${returnPath}?error=${encodeURIComponent(holdError?.message ?? "This registration is not available for checkout.")}`,
     );
 
   if (held.checkout_session_id) {
+    let existingUrl: string | null = null;
     try {
       const existingSession = await getStripe().checkout.sessions.retrieve(
         held.checkout_session_id,
       );
-      if (existingSession.status === "open" && existingSession.url)
-        redirect(existingSession.url);
+      if (existingSession.status === "open") existingUrl = existingSession.url;
     } catch {
       // A stale checkout session is safely replaced below.
     }
+    if (existingUrl) redirect(existingUrl);
   }
 
   const origin = (await headers()).get("origin");
-  if (!origin) redirect("/account?error=Unable+to+start+checkout.");
+  if (!origin) redirect(`${returnPath}?error=Unable+to+start+checkout.`);
 
+  const admin = createAdminClient();
+  let checkoutUrl: string | null = null;
   try {
+    const discounts = await reserveDiscounts(
+      user.sub,
+      { registrationId },
+      promoCode,
+    );
     const gift = await reserveGiftCertificate(giftCertificateCode, {
       registrationId,
     });
-    const discounts = gift
-      ? await createGiftDiscount(gift.amountCents, giftCertificateCode)
-      : undefined;
-    const session = await getStripe().checkout.sessions.create({
-      mode: "payment",
-      customer_email: user.email,
-      client_reference_id: registrationId,
-      metadata: { registration_id: registrationId, account_id: user.sub },
-      discounts,
-      expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
-      line_items: [
+    const giftCents = gift?.amountCents ?? 0;
+    const netCents = Math.max(
+      0,
+      held.price_cents - discounts.promoCents - discounts.scholarshipCents - giftCents,
+    );
+    const title = held.title || "Allens Lane registration";
+    let session;
+    if (installments) {
+      if (!paymentPlanAvailable(netCents))
+        throw new Error(
+          "Payment plans are available for balances of $100 or more. Please choose to pay in full.",
+        );
+      const split = splitInstallments(netCents, installments);
+      await admin
+        .from("payment_plans")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("registration_id", registrationId)
+        .eq("status", "pending");
+      const { data: plan, error: planError } = await admin
+        .from("payment_plans")
+        .insert({
+          account_id: user.sub,
+          registration_id: registrationId,
+          total_cents: netCents,
+          installment_count: installments,
+          installment_cents: split.installmentCents,
+          first_payment_cents: split.firstPaymentCents,
+        })
+        .select("id")
+        .single();
+      if (planError || !plan)
+        throw new Error(planError?.message ?? "Unable to start the payment plan.");
+      const lineItems = [
         {
           price_data: {
             currency: "usd",
-            product_data: { name: held.title || "Allens Lane registration" },
-            unit_amount: held.price_cents,
+            product_data: {
+              name: `${title} (${installments} monthly payments)`,
+            },
+            unit_amount: split.installmentCents,
+            recurring: { interval: "month" as const },
           },
           quantity: 1,
         },
-      ],
-      success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/account?message=Checkout+was+cancelled.+Your+registration+draft+is+saved.`,
-    });
-    if (!session.url)
-      redirect("/account?error=Stripe+did+not+return+a+checkout+URL.");
-    await createAdminClient()
+      ];
+      if (split.remainderCents > 0)
+        lineItems.push({
+          price_data: {
+            currency: "usd",
+            product_data: { name: "Payment plan rounding adjustment" },
+            unit_amount: split.remainderCents,
+          },
+          quantity: 1,
+        } as (typeof lineItems)[number]);
+      session = await getStripe().checkout.sessions.create({
+        mode: "subscription",
+        customer_email: user.email,
+        client_reference_id: registrationId,
+        metadata: {
+          registration_id: registrationId,
+          account_id: user.sub,
+          payment_plan_id: plan.id,
+        },
+        subscription_data: {
+          description: `${title}: ${installments} monthly payments`,
+          metadata: {
+            payment_plan_id: plan.id,
+            registration_id: registrationId,
+          },
+        },
+        expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
+        line_items: lineItems,
+        success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${origin}${returnPath}?message=Checkout+was+cancelled.+Your+registration+draft+is+saved.`,
+      });
+      await admin
+        .from("payment_plans")
+        .update({ stripe_checkout_session_id: session.id })
+        .eq("id", plan.id);
+    } else {
+      session = await getStripe().checkout.sessions.create({
+        mode: "payment",
+        customer_email: user.email,
+        client_reference_id: registrationId,
+        metadata: { registration_id: registrationId, account_id: user.sub },
+        discounts: await createCheckoutDiscount(discounts, giftCents),
+        expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
+        line_items: [
+          {
+            price_data: {
+              currency: "usd",
+              product_data: { name: title },
+              unit_amount: held.price_cents,
+            },
+            quantity: 1,
+          },
+        ],
+        success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${origin}${returnPath}?message=Checkout+was+cancelled.+Your+registration+draft+is+saved.`,
+      });
+    }
+    if (!session.url) throw new Error("Stripe did not return a checkout URL.");
+    await admin
       .from("registrations")
       .update({ stripe_checkout_session_id: session.id })
       .eq("id", registrationId)
       .eq("account_id", user.sub)
       .eq("status", "pending_payment");
-    redirect(session.url);
+    checkoutUrl = session.url;
   } catch (error) {
-    await createAdminClient()
+    await releaseCheckoutHolds({ registrationId });
+    await admin
+      .from("payment_plans")
+      .update({ status: "cancelled", updated_at: new Date().toISOString() })
+      .eq("registration_id", registrationId)
+      .eq("status", "pending");
+    await admin
       .from("registrations")
       .update({ status: "draft", checkout_expires_at: null })
       .eq("id", registrationId)
       .eq("account_id", user.sub)
       .eq("status", "pending_payment");
     redirect(
-      `/account?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to start Stripe Checkout. Please try again.")}`,
+      `${returnPath}?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to start Stripe Checkout. Please try again.")}`,
     );
   }
+  if (!checkoutUrl) redirect(`${returnPath}?error=Unable+to+start+checkout.`);
+  redirect(checkoutUrl);
 }
 
 type CartPurchasable = {
@@ -167,6 +331,7 @@ function cartPurchasable(value: string): CartPurchasable[] | null {
 export async function beginProductCheckout(formData: FormData) {
   const requestedItems = cartPurchasable(String(formData.get("cart") ?? ""));
   const giftCertificateCode = value(formData, "giftCertificateCode");
+  const promoCode = value(formData, "promoCode");
   if (!requestedItems)
     redirect("/cart?error=Your+cart+could+not+be+validated.+Please+try+again.");
 
@@ -235,13 +400,16 @@ export async function beginProductCheckout(formData: FormData) {
 
   const origin = (await headers()).get("origin");
   if (!origin) redirect("/cart?error=Unable+to+start+checkout.");
+  let checkoutUrl: string | null = null;
   try {
+    const discounts = await reserveDiscounts(
+      user.sub,
+      { orderId: order.id },
+      promoCode,
+    );
     const gift = await reserveGiftCertificate(giftCertificateCode, {
       orderId: order.id,
     });
-    const discounts = gift
-      ? await createGiftDiscount(gift.amountCents, giftCertificateCode)
-      : undefined;
     const session = await getStripe().checkout.sessions.create({
       mode: "payment",
       customer_email: user.email,
@@ -251,7 +419,7 @@ export async function beginProductCheckout(formData: FormData) {
         account_id: user.sub,
         order_type: "commerce",
       },
-      discounts,
+      discounts: await createCheckoutDiscount(discounts, gift?.amountCents ?? 0),
       expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
       line_items: orderLines.map((item) => ({
         price_data: {
@@ -267,24 +435,27 @@ export async function beginProductCheckout(formData: FormData) {
       success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/cart?message=Checkout+was+cancelled.+Your+cart+is+still+available.`,
     });
-    if (!session.url)
-      redirect("/cart?error=Stripe+did+not+return+a+checkout+URL.");
+    if (!session.url) throw new Error("Stripe did not return a checkout URL.");
     await createAdminClient()
       .from("orders")
       .update({ stripe_checkout_session_id: session.id })
       .eq("id", order.id)
       .eq("account_id", user.sub)
       .eq("status", "pending_payment");
-    redirect(session.url);
+    checkoutUrl = session.url;
   } catch (error) {
-    await createAdminClient().rpc("release_gift_certificate_redemption", {
-      p_order_id: order.id,
-      p_registration_id: null,
-    });
+    await releaseCheckoutHolds({ orderId: order.id });
+    await createAdminClient()
+      .from("orders")
+      .update({ status: "cancelled", updated_at: new Date().toISOString() })
+      .eq("id", order.id)
+      .eq("status", "pending_payment");
     redirect(
       `/cart?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to start Stripe Checkout. Please try again.")}`,
     );
   }
+  if (!checkoutUrl) redirect("/cart?error=Unable+to+start+checkout.");
+  redirect(checkoutUrl);
 }
 
 export async function beginTicketCheckout(formData: FormData) {
@@ -340,6 +511,7 @@ export async function beginTicketCheckout(formData: FormData) {
     redirect(`/events?error=${encodeURIComponent(ticketsError.message)}`);
   const origin = (await headers()).get("origin");
   if (!origin) redirect("/events?error=Unable+to+start+checkout.");
+  let checkoutUrl: string | null = null;
   try {
     const session = await getStripe().checkout.sessions.create({
       mode: "payment",
@@ -366,12 +538,13 @@ export async function beginTicketCheckout(formData: FormData) {
       success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/events?message=Ticket+checkout+was+cancelled.`,
     });
-    if (!session.url)
-      redirect("/events?error=Stripe+did+not+return+a+checkout+URL.");
-    redirect(session.url);
+    checkoutUrl = session.url;
   } catch {
     redirect(
       "/events?error=Unable+to+start+Stripe+Checkout.+Please+try+again.",
     );
   }
+  if (!checkoutUrl)
+    redirect("/events?error=Stripe+did+not+return+a+checkout+URL.");
+  redirect(checkoutUrl);
 }

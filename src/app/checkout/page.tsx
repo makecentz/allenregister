@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CartContents } from "@/components/cart";
 import { SiteFrame } from "@/components/site-frame";
 import { createClient } from "@/lib/supabase/server";
+import { activeScholarshipPercent } from "@/lib/scholarships";
 
 export const instant = false;
 
@@ -49,11 +50,17 @@ export default async function CheckoutPage() {
     catalogItemId: registration.catalog_item_id,
     status: registration.status as "draft" | "confirmed",
   }));
+  const scholarshipPercent = await activeScholarshipPercent(supabase, user.sub);
   return (
     <SiteFrame>
       <main className="cart-page">
         <p className="eyebrow">Checkout</p>
-        <CartContents signedIn registrations={cartRegistrations} />
+        <CartContents
+          signedIn
+          registrations={cartRegistrations}
+          returnTo="checkout"
+          scholarshipPercent={scholarshipPercent}
+        />
       </main>
     </SiteFrame>
   );

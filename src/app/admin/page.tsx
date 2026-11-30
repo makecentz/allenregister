@@ -367,6 +367,20 @@ export default async function AdminPage() {
           <strong>Giving</strong>
           <span>Manage donation funds</span>
         </Link>
+        <Link href="/admin/promo-codes">
+          <strong>Promo codes</strong>
+          <span>Create and track checkout discounts</span>
+        </Link>
+        {role.role === "admin" ? (
+          <Link href="/admin/scholarships">
+            <strong>Scholarships</strong>
+            <span>Review applications and awards</span>
+          </Link>
+        ) : null}
+        <Link href="/admin/payment-plans">
+          <strong>Payment plans</strong>
+          <span>Track monthly tuition payments</span>
+        </Link>
       </section>
       <section className="report-section">
         <div className="report-heading">

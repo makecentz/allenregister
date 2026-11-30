@@ -12,6 +12,10 @@ import {
   beginProductCheckout,
   beginRegistrationCheckout,
 } from "@/app/checkout/actions";
+import {
+  PaymentOptionField,
+  PromoCodeField,
+} from "@/components/checkout-fields";
 
 export type CartItem = {
   id: string;
@@ -149,9 +153,13 @@ type CartRegistration = {
 export function CartContents({
   signedIn,
   registrations = [],
+  scholarshipPercent,
+  returnTo,
 }: {
   signedIn?: boolean;
   registrations?: CartRegistration[];
+  scholarshipPercent?: number | null;
+  returnTo?: "checkout";
 }) {
   const { items, removeItem, total } = useCart();
   const money = new Intl.NumberFormat("en-US", {
@@ -220,6 +228,12 @@ export function CartContents({
               Choose a participant for each class or camp. Each experience is
               paid separately after its registration is saved.
             </p>
+            {signedIn && scholarshipPercent ? (
+              <p className="scholarship-note">
+                Your {scholarshipPercent}% scholarship is applied automatically
+                to class and camp registrations at checkout.
+              </p>
+            ) : null}
             {signedIn
               ? experienceItems.map((item) => {
                   const registration = registrations.find(
@@ -239,6 +253,10 @@ export function CartContents({
                           type="hidden"
                           value={registration.id}
                         />
+                        {returnTo ? (
+                          <input name="returnTo" type="hidden" value={returnTo} />
+                        ) : null}
+                        <PromoCodeField />
                         <label className="gift-code-field">
                           Gift certificate code <span>(optional)</span>
                           <input
@@ -247,6 +265,7 @@ export function CartContents({
                             placeholder="ALAC-XXXX"
                           />
                         </label>
+                        <PaymentOptionField priceCents={item.priceCents} />
                         <button className="button">
                           Pay registration: {item.title}
                         </button>
@@ -277,6 +296,7 @@ export function CartContents({
               type="hidden"
               value={JSON.stringify(purchasableItems)}
             />
+            <PromoCodeField />
             <label className="gift-code-field">
               Gift certificate code <span>(optional)</span>
               <input

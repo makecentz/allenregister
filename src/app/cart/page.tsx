@@ -1,6 +1,7 @@
 import { CartContents } from "@/components/cart";
 import { SiteFrame } from "@/components/site-frame";
 import { createClient } from "@/lib/supabase/server";
+import { activeScholarshipPercent } from "@/lib/scholarships";
 
 export const instant = false;
 
@@ -20,6 +21,9 @@ export default async function CartPage() {
     catalogItemId: registration.catalog_item_id,
     status: registration.status as "draft" | "confirmed",
   }));
+  const scholarshipPercent = user
+    ? await activeScholarshipPercent(supabase, user.sub)
+    : null;
   return (
     <SiteFrame>
       <main className="cart-page">
@@ -27,6 +31,7 @@ export default async function CartPage() {
         <CartContents
           signedIn={Boolean(user)}
           registrations={cartRegistrations}
+          scholarshipPercent={scholarshipPercent}
         />
       </main>
     </SiteFrame>

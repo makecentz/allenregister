@@ -71,6 +71,34 @@ export async function POST(request: Request) {
           return new NextResponse("Unable to apply gift certificate", {
             status: 500,
           });
+        const { error: discountError } = await createAdminClient().rpc(
+          "finalize_checkout_discounts",
+          { p_order_id: null, p_registration_id: registrationId },
+        );
+        if (discountError)
+          return new NextResponse("Unable to apply discounts", {
+            status: 500,
+          });
+        const paymentPlanId = session.metadata?.payment_plan_id;
+        if (paymentPlanId) {
+          const { error: planError } = await createAdminClient()
+            .from("payment_plans")
+            .update({
+              status: "active",
+              stripe_checkout_session_id: session.id,
+              stripe_subscription_id:
+                typeof session.subscription === "string"
+                  ? session.subscription
+                  : (session.subscription?.id ?? null),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", paymentPlanId)
+            .eq("status", "pending");
+          if (planError)
+            return new NextResponse("Unable to activate payment plan", {
+              status: 500,
+            });
+        }
         if (confirmedRegistration) {
           await createAdminClient()
             .from("waitlist_entries")
@@ -123,7 +151,19 @@ export async function POST(request: Request) {
             p_order_id: orderId,
             p_registration_id: null,
           });
+          await createAdminClient().rpc("release_checkout_discounts", {
+            p_order_id: orderId,
+            p_registration_id: null,
+          });
         } else {
+          const { error: discountError } = await createAdminClient().rpc(
+            "finalize_checkout_discounts",
+            { p_order_id: orderId, p_registration_id: null },
+          );
+          if (discountError)
+            return new NextResponse("Unable to apply discounts", {
+              status: 500,
+            });
           const { error: giftError } = await createAdminClient().rpc(
             "finalize_gift_certificate_redemption",
             { p_order_id: orderId, p_registration_id: null },
@@ -283,6 +323,15 @@ export async function POST(request: Request) {
         p_order_id: null,
         p_registration_id: registrationId,
       });
+      await createAdminClient().rpc("release_checkout_discounts", {
+        p_order_id: null,
+        p_registration_id: registrationId,
+      });
+      await createAdminClient()
+        .from("payment_plans")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("stripe_checkout_session_id", session.id)
+        .eq("status", "pending");
     }
     if (orderId) {
       await createAdminClient()
@@ -295,6 +344,86 @@ export async function POST(request: Request) {
         p_order_id: orderId,
         p_registration_id: null,
       });
+      await createAdminClient().rpc("release_checkout_discounts", {
+        p_order_id: orderId,
+        p_registration_id: null,
+      });
+    }
+  }
+  if (event.type === "invoice.paid") {
+    const invoice = event.data.object as Stripe.Invoice;
+    const details = invoice.parent?.subscription_details;
+    const paymentPlanId = details?.metadata?.payment_plan_id;
+    if (paymentPlanId && invoice.id) {
+      const subscriptionId =
+        typeof details?.subscription === "string"
+          ? details.subscription
+          : (details?.subscription?.id ?? null);
+      const periodEnd = invoice.lines?.data?.[0]?.period?.end;
+      const { data, error } = await createAdminClient().rpc(
+        "record_payment_plan_installment",
+        {
+          p_payment_plan_id: paymentPlanId,
+          p_invoice_id: invoice.id,
+          p_amount_cents: invoice.amount_paid,
+          p_subscription_id: subscriptionId,
+          p_next_payment_at: periodEnd
+            ? new Date(periodEnd * 1000).toISOString()
+            : null,
+        },
+      );
+      if (error)
+        return new NextResponse("Unable to record installment", {
+          status: 500,
+        });
+      const { data: plan } = await createAdminClient()
+        .from("payment_plans")
+        .select("status")
+        .eq("id", paymentPlanId)
+        .maybeSingle();
+      // Stop billing once the last installment is paid. This also runs on a
+      // retried webhook, so a failed cancellation is retried by Stripe.
+      if (plan?.status === "completed" && subscriptionId) {
+        try {
+          const subscription =
+            await getStripe().subscriptions.retrieve(subscriptionId);
+          if (subscription.status !== "canceled")
+            await getStripe().subscriptions.cancel(subscriptionId);
+        } catch {
+          return new NextResponse("Unable to close payment plan", {
+            status: 500,
+          });
+        }
+      }
+      if (String(data) === "completed") {
+        await sendTransactionalEmail({
+          to: invoice.customer_email,
+          subject: "Your Allens Lane payment plan is paid in full",
+          html: "<p>Thank you! Your final payment has been received and your registration is paid in full.</p>",
+          text: "Thank you! Your final payment has been received and your registration is paid in full.",
+        });
+      }
+    }
+  }
+  if (event.type === "invoice.payment_failed") {
+    const invoice = event.data.object as Stripe.Invoice;
+    const paymentPlanId =
+      invoice.parent?.subscription_details?.metadata?.payment_plan_id;
+    if (paymentPlanId) {
+      const { data: plan } = await createAdminClient()
+        .from("payment_plans")
+        .update({ status: "past_due", updated_at: new Date().toISOString() })
+        .eq("id", paymentPlanId)
+        .in("status", ["active", "past_due"])
+        .select("id")
+        .maybeSingle();
+      if (plan)
+        await sendTransactionalEmail({
+          to: invoice.customer_email,
+          subject: "Action needed: your Allens Lane payment did not go through",
+          html: "<p>We were unable to collect your scheduled payment plan installment. Stripe will try again automatically. Please make sure your card details are up to date, or contact Allens Lane if you need help.</p>",
+          text: "We were unable to collect your scheduled payment plan installment. Stripe will try again automatically. Please make sure your card details are up to date, or contact Allens Lane if you need help.",
+        });
     }
   }
   if (event.type === "refund.updated") {

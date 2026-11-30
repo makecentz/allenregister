@@ -52,6 +52,7 @@ export async function beginGiftCertificateCheckout(formData: FormData) {
     );
   const origin = (await headers()).get("origin");
   if (!origin) redirect("/gift-certificates?error=Unable+to+start+checkout.");
+  let checkoutUrl: string | null = null;
   try {
     const session = await getStripe().checkout.sessions.create({
       mode: "payment",
@@ -80,14 +81,13 @@ export async function beginGiftCertificateCheckout(formData: FormData) {
       success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/gift-certificates?message=Gift+certificate+checkout+was+cancelled.`,
     });
-    if (!session.url)
-      redirect(
-        "/gift-certificates?error=Stripe+did+not+return+a+checkout+URL.",
-      );
-    redirect(session.url);
+    checkoutUrl = session.url;
   } catch {
     redirect(
       "/gift-certificates?error=Unable+to+start+Stripe+Checkout.+Please+try+again.",
     );
   }
+  if (!checkoutUrl)
+    redirect("/gift-certificates?error=Stripe+did+not+return+a+checkout+URL.");
+  redirect(checkoutUrl);
 }
