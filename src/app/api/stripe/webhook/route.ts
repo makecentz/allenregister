@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { escapeEmailHtml, sendTransactionalEmail } from "@/lib/email";
+import { sendTicketCodesEmail } from "@/lib/box-office";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe } from "@/lib/stripe";
 
@@ -216,12 +217,24 @@ export async function POST(request: Request) {
           )
         )
           return new NextResponse("Unable to issue tickets", { status: 500 });
-        if (String(data) === "paid")
-          await sendPurchaseEmail(
-            session,
-            "Your Allens Lane tickets are confirmed",
-            "Thank you — your event tickets have been issued.",
-          );
+        if (String(data) === "paid") {
+          const { data: paidOrder } = await createAdminClient()
+            .from("ticket_orders")
+            .select("sales_channel")
+            .eq("id", ticketOrderId)
+            .maybeSingle();
+          if (paidOrder?.sales_channel === "box_office")
+            await sendTicketCodesEmail(
+              ticketOrderId,
+              "Thank you for buying tickets at the Allens Lane box office. Your payment went through and your tickets are below.",
+            );
+          else
+            await sendPurchaseEmail(
+              session,
+              "Your Allens Lane tickets are confirmed",
+              "Thank you — your event tickets have been issued.",
+            );
+        }
       } catch {
         return new NextResponse("Unable to issue tickets", { status: 500 });
       }

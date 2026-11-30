@@ -7,6 +7,7 @@ export const AUDIT_AREAS: Record<string, string> = {
   staff_roles: "Staff access",
   orders: "Shop orders",
   ticket_orders: "Ticket orders",
+  ticket_exchanges: "Ticket exchanges",
   tickets: "Tickets",
   registrations: "Registrations",
   registration_attendance: "Attendance",
