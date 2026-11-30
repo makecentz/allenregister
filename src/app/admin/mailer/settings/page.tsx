@@ -19,7 +19,7 @@ export default async function MailerSettingsPage({
     { done: Boolean(process.env.RESEND_API_KEY), label: "RESEND_API_KEY is set in Vercel" },
     { done: Boolean(fromEmail), label: "Sending address chosen below, on a domain verified in Resend" },
     { done: Boolean(process.env.RESEND_WEBHOOK_SECRET), label: `Resend webhook points to ${base}/api/mailer/webhook and RESEND_WEBHOOK_SECRET is set` },
-    { done: Boolean(process.env.CRON_SECRET), label: "CRON_SECRET is set, so scheduled sends and automations run every 5 minutes" },
+    { done: Boolean(process.env.CRON_SECRET), label: "CRON_SECRET is set in Vercel and, with MAILER_CRON_URL, in GitHub Actions secrets, so scheduled sends and automations run every 5 minutes" },
     { done: Boolean(process.env.NEXT_PUBLIC_SITE_URL), label: `NEXT_PUBLIC_SITE_URL is set (links in emails use ${base})` },
   ];
   const embed = `<iframe src="${base}/newsletter/embed" title="Join the Allens Lane mailing list" style="width:100%;max-width:480px;height:420px;border:0"></iframe>`;

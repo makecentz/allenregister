@@ -40,8 +40,11 @@ only limit is the Resend plan.
 1. Sending a campaign creates one message row per subscribed contact.
 2. The queue sends them through Resend's batch endpoint, 100 per call, with an
    idempotency key so a retry never double-sends.
-3. Every 5 minutes a Vercel cron job (`/api/mailer/cron`) starts scheduled
-   campaigns, picks A/B winners, runs automations and drains the queue.
+3. Every 5 minutes a GitHub Actions schedule (`.github/workflows/mailer-cron.yml`)
+   calls `/api/mailer/cron`, which starts scheduled campaigns, picks A/B
+   winners, runs automations and drains the queue. Vercel's cron also calls it
+   once a day as a backstop. "Send now" does not wait for either; it starts
+   sending right away.
 4. Resend reports delivery, opens, clicks, bounces and complaints to
    `/api/mailer/webhook`, which updates the reports and the contact.
 
@@ -59,9 +62,12 @@ only limit is the Resend plan.
    public address, used in every email link), `RESEND_WEBHOOK_SECRET`,
    `CRON_SECRET` (any long random string; Vercel sends it to the cron job),
    and optionally `MAILER_FROM_EMAIL` as a fallback sender.
-5. **Cron.** `vercel.json` runs the job every 5 minutes. That needs a Vercel
-   Pro plan. On Hobby, change it to once a day; scheduled sends and
-   automations then run daily.
+5. **Cron.** In GitHub, under Settings, Secrets and variables, Actions, add
+   `MAILER_CRON_URL` (`https://<site>/api/mailer/cron`) and `CRON_SECRET`
+   (the same value as in Vercel). Until they are set the workflow skips
+   itself. Vercel's Hobby plan only allows daily cron jobs, which is why the
+   5-minute schedule lives in GitHub; on Vercel Pro you can instead set
+   `vercel.json` to `*/5 * * * *` and turn the workflow off.
 6. **Database.** Run `supabase/migrations/20261201090000_create_allens_lane_mailer.sql`
    after the earlier migrations.
 7. **Settings.** In the Mailer, open Settings, enter the from address on the
