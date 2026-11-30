@@ -47,6 +47,7 @@ export async function beginDonationCheckout(formData: FormData) {
     );
   const origin = (await headers()).get("origin");
   if (!origin) redirect("/donate?error=Unable+to+start+checkout.");
+  let checkoutUrl: string | null = null;
   try {
     const session = await getStripe().checkout.sessions.create({
       mode: monthly ? "subscription" : "payment",
@@ -76,12 +77,13 @@ export async function beginDonationCheckout(formData: FormData) {
       success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/donate?message=Donation+checkout+was+cancelled.`,
     });
-    if (!session.url)
-      redirect("/donate?error=Stripe+did+not+return+a+checkout+URL.");
-    redirect(session.url);
+    checkoutUrl = session.url;
   } catch {
     redirect(
       "/donate?error=Unable+to+start+Stripe+Checkout.+Please+try+again.",
     );
   }
+  if (!checkoutUrl)
+    redirect("/donate?error=Stripe+did+not+return+a+checkout+URL.");
+  redirect(checkoutUrl);
 }
