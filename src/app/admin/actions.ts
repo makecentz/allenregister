@@ -953,8 +953,8 @@ export async function assignStaffRole(formData: FormData) {
   const role = text(formData, "role");
   if (!email || !["admin", "staff"].includes(role))
     redirect("/admin/staff?error=Enter+an+email+and+valid+role.");
-  await requireAdministrator("/admin/staff");
-  const admin = createAdminClient();
+  const { userId: actorId } = await requireAdministrator("/admin/staff");
+  const admin = createAdminClient(actorId);
   const { data: userList, error: userError } = await admin.auth.admin.listUsers({
     page: 1,
     perPage: 1000,
@@ -979,7 +979,7 @@ export async function revokeStaffRole(formData: FormData) {
   const { userId: currentUserId } = await requireAdministrator("/admin/staff");
   if (userId === currentUserId)
     redirect("/admin/staff?error=You+cannot+remove+your+own+administrator+access.");
-  const { error } = await createAdminClient()
+  const { error } = await createAdminClient(currentUserId)
     .from("staff_roles")
     .delete()
     .eq("user_id", userId);

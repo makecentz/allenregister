@@ -238,9 +238,9 @@ export async function reviewScholarship(formData: FormData) {
 
 export async function cancelPaymentPlan(formData: FormData) {
   const back = "/admin/payment-plans";
-  await requireRole(back, true);
+  const { userId } = await requireRole(back, true);
   const id = text(formData, "paymentPlanId");
-  const admin = createAdminClient();
+  const admin = createAdminClient(userId);
   const { data: plan } = await admin
     .from("payment_plans")
     .select("id,status,stripe_subscription_id")
