@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { participantProblem } from "@/lib/participant-validation";
 import { accountHolderName } from "@/lib/participants";
+import { resendTicketsForAccount } from "@/lib/ticket-resend";
 
 function field(formData: FormData, name: string) {
   return String(formData.get(name) ?? "").trim();
@@ -89,4 +90,15 @@ export async function withdrawScholarship(formData: FormData) {
   if (error) redirect(`/account?error=${encodeURIComponent(error.message)}#scholarships`);
   revalidatePath("/account");
   redirect("/account?message=Scholarship+application+withdrawn.#scholarships");
+}
+
+export async function emailMyTickets() {
+  const { userId } = await accountClient();
+  let result: { ok: boolean; message: string };
+  try {
+    result = await resendTicketsForAccount(userId);
+  } catch {
+    result = { ok: false, message: "We couldn't resend your tickets right now. Please try again shortly." };
+  }
+  redirect(`/account?${result.ok ? "message" : "error"}=${encodeURIComponent(result.message)}#tickets`);
 }

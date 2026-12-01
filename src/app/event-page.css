@@ -1,0 +1,180 @@
+/* Public event page: flyer-led hero, details, tickets. */
+.event-page{--event-ink:#fff;--event-accent:#f9e33d;overflow-x:clip}
+.event-hero{background:var(--purple);color:var(--event-ink);isolation:isolate;overflow:hidden;position:relative}
+.event-hero-backdrop{background-position:center;background-size:cover;filter:blur(38px) saturate(1.25);inset:-60px;opacity:.75;position:absolute;transform:scale(1.1);z-index:-2}
+.event-hero.has-flyer::after{background:linear-gradient(180deg,rgba(20,12,28,.55),rgba(20,12,28,.82));content:"";inset:0;position:absolute;z-index:-1}
+.event-hero-inner{margin:0 auto;max-width:1240px;padding:clamp(1.25rem,3vw,2rem) clamp(1rem,4vw,3rem) clamp(2.5rem,6vw,4.5rem)}
+.event-back{display:inline-block;font-size:.9rem;font-weight:800;margin-bottom:clamp(1.25rem,3vw,2rem);opacity:.9;text-decoration:underline;text-underline-offset:3px}
+.event-back:hover{opacity:1}
+.event-hero-grid{align-items:center;display:grid;gap:clamp(1.75rem,5vw,4.5rem);grid-template-columns:minmax(260px,440px) minmax(0,1fr)}
+.event-flyer{background:#fff;box-shadow:0 24px 60px rgba(0,0,0,.45);display:block;position:relative}
+.event-flyer img{display:block;height:auto;max-height:78vh;object-fit:contain;width:100%}
+.event-flyer>span{background:rgba(29,26,29,.85);bottom:.75rem;color:#fff;font-size:.75rem;font-weight:800;letter-spacing:.06em;opacity:0;padding:.45rem .65rem;position:absolute;right:.75rem;text-transform:uppercase;transition:opacity .15s}
+.event-flyer:hover>span,.event-flyer:focus-visible>span{opacity:1}
+.event-flyer-placeholder{align-items:center;aspect-ratio:4/5;background:var(--red);box-shadow:none;color:var(--event-accent);display:flex;flex-direction:column;justify-content:center;line-height:.85;text-align:center}
+.event-flyer-placeholder span{font-size:clamp(1.5rem,3vw,2.2rem);font-weight:900;letter-spacing:.14em}
+.event-flyer-placeholder strong{font-size:clamp(7rem,14vw,11rem);letter-spacing:-.08em}
+.event-flyer-placeholder em{font-size:1rem;font-style:normal;font-weight:900;letter-spacing:.12em;margin-top:1rem;text-transform:uppercase}
+.event-hero-copy .eyebrow{color:var(--event-accent);margin:0}
+.event-hero-copy h1{font-size:clamp(2.6rem,5.6vw,5.4rem);line-height:.95;margin:.6rem 0 .9rem;overflow-wrap:anywhere}
+.event-presenter{font-size:1.15rem;font-weight:800;margin:0 0 .75rem}
+.event-lede{font-size:1.1rem;line-height:1.55;margin:0 0 1rem;max-width:40rem;opacity:.92}
+.event-facts{border-top:1px solid rgba(255,255,255,.25);display:grid;list-style:none;margin:1.5rem 0 0;padding:0}
+.event-facts li{align-items:flex-start;border-bottom:1px solid rgba(255,255,255,.25);display:flex;gap:1rem;padding:.95rem 0}
+.event-facts li>div{display:grid;gap:.2rem}
+.event-facts strong{font-size:1.12rem}
+.event-facts span{font-size:.95rem;opacity:.85}
+.event-fact-icon{color:var(--event-accent);flex:0 0 auto;margin-top:.1rem}
+.event-times{display:flex!important;flex-wrap:wrap;gap:.5rem 2rem}
+.event-times span{display:grid;gap:.1rem;opacity:1!important}
+.event-times small{font-size:.7rem;font-weight:800;letter-spacing:.1em;opacity:.8;text-transform:uppercase}
+.event-inline-link{font-size:.9rem;font-weight:800;text-decoration:underline;text-underline-offset:3px;width:max-content}
+.event-hero .event-inline-link{color:var(--event-accent)}
+.event-hero-actions{align-items:center;display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.75rem}
+.event-cta{font-size:1.1rem;padding:.95rem 1.6rem}
+.event-cta:hover{background:#c41a22;border-color:#c41a22}
+.event-chip{align-items:center;background:transparent;border:2px solid currentColor;color:inherit;cursor:pointer;display:inline-flex;font:inherit;font-size:.9rem;font-weight:800;gap:.45rem;padding:.65rem .95rem}
+.event-chip:hover{background:rgba(255,255,255,.12)}
+.event-status{background:rgba(255,255,255,.15);font-weight:900;padding:.8rem 1rem}
+.event-body{align-items:start;display:grid;gap:clamp(2rem,6vw,5rem);grid-template-columns:minmax(0,1fr) 360px;margin:0 auto;max-width:1240px;padding:clamp(2.5rem,6vw,5rem) clamp(1rem,4vw,3rem) clamp(3rem,7vw,6rem)}
+.event-about>.eyebrow{color:var(--red);margin:0 0 1rem}
+.event-description{font-size:1.15rem;line-height:1.7;max-width:46rem}
+.event-description p{margin:0 0 1.1rem}
+.event-description ul{margin:0 0 1.1rem;padding-left:1.3rem}
+.event-description li{margin:.3rem 0}
+.event-description a{color:var(--purple);font-weight:700;overflow-wrap:anywhere;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.event-description a:hover{color:var(--red)}
+.event-section-title{font-size:clamp(2rem,3.5vw,2.8rem);margin:2.75rem 0 1rem}
+.event-schedule dl{border-top:2px solid var(--foreground);display:grid;grid-template-columns:150px 1fr;margin:0 0 1.5rem}
+.event-schedule dt,.event-schedule dd{border-bottom:1px solid #ded6cf;margin:0;padding:.9rem 0}
+.event-schedule dt{font-weight:900}
+.event-schedule dd{display:grid;gap:.25rem}
+.event-schedule dd span{color:#625951}
+.event-schedule .event-inline-link{color:var(--purple)}
+.event-tickets{background:var(--cream);border-top:6px solid var(--red);padding:1.5rem;position:sticky;scroll-margin-top:1rem;top:1.5rem}
+.event-tickets>.eyebrow{margin:0 0 .5rem}
+.event-ticket-session h3{font-size:1rem;margin:1rem 0 .25rem}
+.event-tiers{list-style:none;margin:0;padding:0}
+.event-tiers li{align-items:flex-start;border-bottom:1px solid #ded6cf;display:flex;gap:1rem;justify-content:space-between;padding:.9rem 0}
+.event-tiers strong{display:block;font-size:1.05rem}
+.event-tiers p{color:#625951;font-size:.88rem;line-height:1.4;margin:.25rem 0 0}
+.event-tiers span{color:var(--red);font-size:1.35rem;font-weight:900;white-space:nowrap}
+.event-tickets .ticket-form{background:#fff;display:grid;gap:.75rem;margin:1rem 0 0}
+.event-tickets .ticket-form label{display:grid;font-size:.85rem;font-weight:800;gap:.3rem}
+.event-tickets .ticket-form .button,.event-tickets>div>.button{justify-self:stretch;width:100%}
+.event-tickets>div>.button{margin-top:1rem}
+.event-tickets-note{line-height:1.5}
+.event-tickets-note a{text-decoration:underline}
+.event-tickets-help{color:#625951;font-size:.85rem;line-height:1.45;margin:1rem 0 0}
+.event-mobile-bar{display:none}
+@media(max-width:900px){
+.event-hero-grid{grid-template-columns:1fr}
+.event-flyer{justify-self:center;max-width:min(480px,100%);width:100%}
+.event-flyer img{max-height:none}
+.event-flyer>span{opacity:1}
+.event-flyer-placeholder{aspect-ratio:auto;padding:2rem 1rem;width:100%;max-width:none}
+.event-flyer-placeholder strong{font-size:6rem}
+.event-body{grid-template-columns:1fr}
+.event-tickets{position:static}
+.event-page{padding-bottom:5.5rem}
+.event-mobile-bar{align-items:center;background:var(--foreground);bottom:0;box-shadow:0 -8px 24px rgba(0,0,0,.2);color:#fff;display:flex;gap:1rem;justify-content:space-between;left:0;padding:.75rem 1rem calc(.75rem + env(safe-area-inset-bottom));position:fixed;right:0;z-index:20}
+.event-mobile-bar>div{display:grid;min-width:0}
+.event-mobile-bar strong,.event-mobile-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-mobile-bar span{font-size:.8rem;opacity:.8}
+.event-mobile-bar .button{flex:0 0 auto}
+}
+@media(max-width:560px){
+.event-schedule dl{grid-template-columns:1fr}
+.event-schedule dt{border-bottom:0;padding-bottom:0}
+.event-hero-actions .event-cta{flex:1 1 100%}
+.event-hero-actions .event-chip{flex:1 1 0;justify-content:center}
+}
+/* Admin: flyer upload on the event form. */
+.flyer-upload{border:1px solid #a99f96;margin:0;padding:1rem}
+.flyer-upload legend{font-weight:800;padding:0 .35rem}
+.flyer-upload legend span{display:block;font-size:.82rem;font-weight:500}
+.flyer-upload-body{align-items:start;display:flex;flex-wrap:wrap;gap:1.25rem}
+.flyer-upload-preview{align-items:center;background:#fff;border:1px dashed #a99f96;display:flex;height:200px;justify-content:center;width:160px}
+.flyer-upload-preview img{height:100%;object-fit:contain;width:100%}
+.flyer-upload-preview span{color:#6b625a;font-size:.85rem}
+.flyer-upload-actions{display:grid;flex:1 1 220px;gap:.6rem;justify-items:start}
+.flyer-upload-actions .button{cursor:pointer}
+.flyer-upload-remove{background:none;border:0;cursor:pointer;font:inherit;font-weight:800;padding:0;text-decoration:underline}
+.flyer-upload-actions small{color:#6b625a}
+.flyer-upload-note{color:#1d6b40;font-weight:700;margin:0}
+/* Availability colors (shared by the tickets page). */
+.availability-dot{border-radius:50%;display:inline-block;height:.7rem;width:.7rem}
+.availability-available{--status:#2f9e5b}.availability-selling_fast{--status:#e08a00}.availability-sold_out{--status:var(--red)}.availability-off_sale{--status:#7b736c}
+.availability-dot{background:var(--status)}
+.availability-text-available{color:#1f7a43}.availability-text-selling_fast{color:#a55f00}.availability-text-sold_out{color:#b8141c}.availability-text-off_sale{color:#625951}
+/* Tickets page */
+.event-tickets-page{margin:0 auto;max-width:1100px;padding:clamp(2rem,5vw,4rem) clamp(1rem,4vw,3rem) clamp(3rem,7vw,6rem)}
+.tickets-header{align-items:center;border-bottom:2px solid var(--foreground);display:flex;gap:clamp(1rem,3vw,2rem);padding-bottom:1.5rem}
+.tickets-header-flyer{box-shadow:0 10px 30px rgba(0,0,0,.18);flex:0 0 auto;height:auto;max-height:180px;max-width:130px;object-fit:contain}
+.tickets-header .eyebrow{color:var(--red);margin:1rem 0 0}
+.tickets-header h1{font-size:clamp(2.3rem,5.5vw,4.6rem);line-height:.95;margin:.4rem 0 0;overflow-wrap:anywhere}
+.availability-legend{display:flex;flex-wrap:wrap;font-size:.9rem;gap:.5rem 1.4rem;justify-content:center;list-style:none;margin:1.75rem 0 1.25rem;padding:0}
+.availability-legend li{align-items:center;display:flex;gap:.45rem}
+.tickets-dates{display:grid;gap:.85rem}
+.tickets-date{background:#fff;border:1px solid #ded6cf;border-left:6px solid var(--status);box-shadow:0 4px 14px rgba(29,26,29,.06)}
+.tickets-date summary,.tickets-date-summary{align-items:center;cursor:pointer;display:grid;gap:1rem;grid-template-columns:72px minmax(0,1fr) auto;list-style:none;padding:1rem 1.25rem}
+.tickets-date-summary{cursor:default}
+.tickets-date summary::-webkit-details-marker{display:none}
+.tickets-date summary:focus-visible{outline:3px solid var(--purple);outline-offset:2px}
+.tickets-date-badge{border-right:1px solid #ded6cf;display:grid;line-height:.95;padding-right:.75rem;text-align:center}
+.tickets-date-badge span{font-size:.78rem;font-weight:900;letter-spacing:.12em}
+.tickets-date-badge strong{color:var(--red);font-size:2.4rem;letter-spacing:-.06em}
+.tickets-date-copy{display:grid;gap:.2rem;min-width:0}
+.tickets-date-copy strong{font-size:1.15rem}
+.tickets-date-copy span{color:#625951;font-size:.92rem}
+.tickets-date-copy .tickets-status{font-size:.78rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.tickets-date-action{background:var(--red);color:#fff;font-weight:900;padding:.75rem 1.1rem;white-space:nowrap}
+.tickets-date-action.is-disabled{background:#eee9e4;color:#625951}
+.tickets-date .when-open{display:none}
+.tickets-date[open] .when-open{display:inline}
+.tickets-date[open] .when-closed{display:none}
+.tickets-date[open] .tickets-date-action{background:var(--foreground)}
+.tickets-date-checkout{border-top:1px solid #ded6cf;display:grid;gap:1rem;grid-template-columns:minmax(0,1fr) minmax(260px,340px);padding:1rem 1.25rem 1.25rem}
+.tickets-date-checkout .ticket-form{display:grid;gap:.75rem;margin:0}
+.tickets-date-checkout .ticket-form label{display:grid;font-size:.85rem;font-weight:800;gap:.3rem}
+.tickets-date-checkout .button{width:100%}
+.tickets-left{color:#a55f00!important;font-weight:800}
+.tickets-resend{display:flex;justify-content:center;margin:2rem 0 1rem}
+.tickets-info{border-top:2px solid var(--foreground);display:grid;gap:clamp(2rem,5vw,4rem);grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:2rem;padding-top:2rem}
+.tickets-info h2{font-size:clamp(1.8rem,3vw,2.4rem);margin:0 0 .75rem}
+.tickets-info h3{font-size:1rem;margin:0 0 .4rem}
+.tickets-info section+section{margin-top:2rem}
+.tickets-pricing{list-style:none;margin:0;padding:0}
+.tickets-pricing li{border-bottom:1px solid #ded6cf;display:flex;gap:1rem;justify-content:space-between;padding:.7rem 0}
+.tickets-pricing strong{color:var(--red)}
+.tickets-policy{line-height:1.6}
+.tickets-policy a{text-decoration:underline}
+.tickets-venue p{color:#625951;margin:0 0 1rem}
+.tickets-venue iframe{aspect-ratio:4/3;border:0;display:block;margin-bottom:1rem;width:100%}
+/* Resend my tickets */
+.resend-tickets-toggle{background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:.25rem 0}
+.resend-tickets-toggle span{font-weight:900;text-decoration:underline;text-underline-offset:3px}
+.resend-tickets-form{background:#fff;border:1px solid #ded6cf;max-width:460px;padding:1rem;width:100%}
+.resend-tickets-form p{font-size:.92rem;line-height:1.45;margin:0 0 .75rem}
+.resend-tickets-form div{display:flex;gap:.5rem}
+.resend-tickets-form input{border:1px solid #a99f96;flex:1;font:inherit;min-width:0;padding:.7rem}
+.resend-tickets-form .button{width:auto!important}
+.resend-tickets-ok{color:#1d6b40;font-weight:700;margin:.75rem 0 0!important}
+.resend-tickets-error{color:#b8141c;font-weight:700;margin:.75rem 0 0!important}
+.event-tickets .resend-tickets{border-top:1px solid #ded6cf;margin-top:1.25rem;padding-top:1rem}
+.event-tickets-more{display:inline-block;font-weight:800;margin-top:1rem;text-decoration:underline;text-underline-offset:3px}
+.wallet-resend{align-items:center;background:var(--cream);display:flex;flex-wrap:wrap;gap:.75rem 1.25rem;justify-content:space-between;margin:0 0 1.25rem;padding:1rem}
+.wallet-resend p{margin:0;max-width:36rem}
+@media(max-width:760px){
+.tickets-header{align-items:flex-start}
+.tickets-header-flyer{max-width:90px}
+.tickets-date summary,.tickets-date-summary{grid-template-columns:60px minmax(0,1fr)}
+.tickets-date-action{grid-column:1/-1;text-align:center}
+.tickets-date-checkout{grid-template-columns:1fr}
+.tickets-info{grid-template-columns:1fr}
+}
+.event-description ul{list-style:disc}.event-description ol{list-style:decimal}
+.event-date-list{list-style:none;margin:0;padding:0}.event-date-list li+li{margin-top:.35rem}
+.event-tickets-choose{margin-top:.5rem;width:100%}
+.event-times{gap:.5rem 2.5rem}
+@media(max-width:900px){.event-flyer:not(.event-flyer-placeholder){width:auto}.event-flyer img{max-height:58vh;max-width:100%;width:auto}}

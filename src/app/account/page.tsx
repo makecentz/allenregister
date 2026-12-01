@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatEventWhen } from "@/lib/event-times";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -8,6 +9,7 @@ import {
   saveParticipant,
   saveProfile,
   withdrawScholarship,
+  emailMyTickets,
 } from "@/app/account/actions";
 import {
   AccountCreditField,
@@ -77,7 +79,7 @@ export default async function AccountPage({
   const { data: tickets } = await supabase
     .from("tickets")
     .select(
-      "id,ticket_code,status,ticket_types(name,catalog_sessions(starts_at,location,catalog_items(title))),ticket_orders!inner(account_id)",
+      "id,ticket_code,status,ticket_types(name,catalog_sessions(starts_at,doors_open_at,ends_at,location,catalog_items(title))),ticket_orders!inner(account_id)",
     )
     .eq("ticket_orders.account_id", user.sub)
     .in("status", ["issued", "checked_in"])
@@ -396,9 +398,15 @@ export default async function AccountPage({
             <p>You are not currently waiting for a class or camp space.</p>
           )}
         </section>
-        <section className="account-purchases">
+        <section className="account-purchases" id="tickets">
           <p className="eyebrow">Event tickets</p>
           <h2>Your ticket wallet</h2>
+          {tickets?.length ? (
+            <form action={emailMyTickets} className="wallet-resend">
+              <p>Need your tickets in your inbox? We&apos;ll email every upcoming ticket to the address on your account.</p>
+              <button className="button">Email my tickets</button>
+            </form>
+          ) : null}
           {tickets?.length ? (
             <div className="registration-list">
               {tickets.map((ticket) => {
@@ -406,6 +414,8 @@ export default async function AccountPage({
                   name?: string;
                   catalog_sessions?: {
                     starts_at?: string;
+                    doors_open_at?: string | null;
+                    ends_at?: string | null;
                     catalog_items?: { title?: string } | null;
                   } | null;
                 } | null;
@@ -415,6 +425,8 @@ export default async function AccountPage({
                       {type?.catalog_sessions?.catalog_items?.title ??
                         "Allens Lane event"}
                     </strong>
+                    <br />
+                    <span>{formatEventWhen(type?.catalog_sessions ?? {})}</span>
                     <br />
                     <span>
                       {type?.name ?? "Admission"} ·{" "}

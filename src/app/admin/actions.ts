@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { escapeEmailHtml, sendTransactionalEmail } from "@/lib/email";
+import { parseEventTimes } from "@/lib/event-times";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Permission } from "@/lib/permissions";
 import { requireStaffPermission } from "@/lib/staff-access";
@@ -363,22 +364,39 @@ export async function updateProduct(formData: FormData) {
   redirect("/admin/products?message=Product+updated");
 }
 
+/** Flyer URL from the event form's uploader; only https links are kept. */
+function eventImageUrl(formData: FormData) {
+  const value = text(formData, "imageUrl");
+  try {
+    return value && new URL(value).protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function runningTimeMinutes(formData: FormData) {
+  const minutes = Number(text(formData, "runningTime"));
+  return Number.isInteger(minutes) && minutes > 0 && minutes < 10000 ? minutes : null;
+}
+
 function eventPayload(
   formData: FormData,
   existingMetadata: Record<string, unknown> = {},
 ) {
   const title = text(formData, "title");
   const status = text(formData, "status");
-  const startsAt = text(formData, "startsAt");
-  const endsAt = text(formData, "endsAt");
+  const times = parseEventTimes({
+    startDate: text(formData, "startDate"),
+    showTime: text(formData, "showTime"),
+    doorsTime: text(formData, "doorsTime"),
+    endDate: text(formData, "endDate"),
+  });
   const capacityText = text(formData, "capacity");
   const capacity = capacityText ? Number(capacityText) : null;
   if (
     !title ||
     !["draft", "published", "archived"].includes(status) ||
-    !startsAt ||
-    !endsAt ||
-    new Date(endsAt) <= new Date(startsAt) ||
+    !times ||
     (capacity !== null && (!Number.isInteger(capacity) || capacity < 1))
   )
     return null;
@@ -413,9 +431,10 @@ function eventPayload(
       short_description: text(formData, "summary") || null,
       description: text(formData, "description") || null,
       audience: text(formData, "eventType") || "Event",
-      starts_on: startsAt.slice(0, 10),
-      ends_on: endsAt.slice(0, 10),
+      starts_on: times.startsOn,
+      ends_on: times.endsOn,
       location: text(formData, "location") || null,
+      image_path: eventImageUrl(formData),
       capacity,
       price_cents: Math.min(...tiers.map((tier) => tier.priceCents ?? 0)),
       requires_registration: false,
@@ -423,11 +442,14 @@ function eventPayload(
       metadata: {
         ...existingMetadata,
         presenter: text(formData, "presenter") || null,
+        running_time_minutes: runningTimeMinutes(formData),
+        refund_policy: text(formData, "refundPolicy") || null,
       },
     },
     session: {
-      starts_at: new Date(startsAt).toISOString(),
-      ends_at: new Date(endsAt).toISOString(),
+      starts_at: times.startsAt,
+      doors_open_at: times.doorsOpenAt,
+      ends_at: times.endsAt,
       capacity,
       location: text(formData, "location") || null,
     },
@@ -440,7 +462,7 @@ export async function createEvent(formData: FormData) {
   const payload = eventPayload(formData);
   if (!payload)
     redirect(
-      "/admin/events/new?error=Please+complete+the+event,+session,+and+at+least+one+valid+ticket+tier.",
+      "/admin/events/new?error=Please+complete+the+event+details+and+at+least+one+valid+ticket+tier.+Doors+must+open+before+the+show+starts,+and+the+end+date+can't+be+before+the+start+date.",
     );
   const { data: event, error } = await supabase
     .from("catalog_items")
@@ -503,7 +525,7 @@ export async function updateEvent(formData: FormData) {
   );
   if (!payload)
     redirect(
-      `/admin/events/${itemId}?error=Please+complete+the+event,+session,+and+at+least+one+valid+ticket+tier.`,
+      `/admin/events/${itemId}?error=Please+complete+the+event+details+and+at+least+one+valid+ticket+tier.+Doors+must+open+before+the+show+starts,+and+the+end+date+can't+be+before+the+start+date.`,
     );
   const { error: eventError } = await supabase
     .from("catalog_items")

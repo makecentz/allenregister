@@ -13,7 +13,8 @@
 -- before. Credit awards have no award_percent and no valid_until, so the
 -- percentage discount at checkout never picks them up.
 --
--- Run after 20261201180000_create_staff_permissions.sql.
+-- Run after 20261201230000_event_flyers_and_ticket_resend.sql (and the
+-- staff permissions migration, 20261201180000).
 
 alter table public.scholarships
   add column if not exists contact_email text

@@ -134,7 +134,9 @@ export async function beginRegistrationCheckout(formData: FormData) {
   const promoCode = value(formData, "promoCode");
   const useCredit = value(formData, "useCredit") === "yes";
   const installments = paymentOption(formData);
-  const returnPath = value(formData, "returnTo") === "checkout" ? "/checkout" : "/account";
+  const returnTo = value(formData, "returnTo");
+  const returnPath =
+    returnTo === "checkout" ? "/checkout" : returnTo === "camp" ? "/camp/checkout" : "/account";
   if (installments === undefined)
     redirect(`${returnPath}?error=Please+choose+a+valid+payment+option.`);
   const supabase = await createClient();

@@ -47,5 +47,6 @@ credit the family spent at checkout after the award, up to the award amount.
 
 ## Database
 
-Migration `20261201210000_create_scholarship_applications.sql`, run after
-`20261201180000_create_staff_permissions.sql` (PR #14).
+Migration `20261202090000_create_scholarship_applications.sql`, run after
+`20261201230000_event_flyers_and_ticket_resend.sql` and the staff permissions
+migration `20261201180000_create_staff_permissions.sql` (PR #14).
