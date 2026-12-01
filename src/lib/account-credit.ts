@@ -6,6 +6,7 @@ export const CREDIT_KIND_LABELS: Record<string, string> = {
   unused_class: "Unused class",
   staff_adjustment: "Adjustment by Allens Lane",
   checkout: "Used at checkout",
+  scholarship: "Scholarship award",
 };
 
 /** Balance and the part not held by an open checkout, in cents. */
