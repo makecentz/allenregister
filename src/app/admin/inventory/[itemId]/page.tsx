@@ -4,6 +4,8 @@ import { adjustStock, updateStockSettings } from "@/app/admin/inventory/actions"
 import { type Movement, MovementTable } from "@/components/inventory-history";
 import { STOCK_LEVEL_LABELS, daysAgo, stockLevel } from "@/lib/inventory";
 import { createClient } from "@/lib/supabase/server";
+import { can } from "@/lib/permissions";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -20,12 +22,11 @@ export default async function InventoryItemPage({
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) redirect(`/login?next=/admin/inventory/${itemId}`);
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  const access = await requirePagePermission(supabase, claims.claims.sub, [
+    "inventory_receive",
+    "inventory_adjust",
+  ]);
+  const canAdjust = can(access, "inventory_adjust");
 
   const [{ data: product }, { data: movementRows }] = await Promise.all([
     supabase
@@ -72,12 +73,16 @@ export default async function InventoryItemPage({
           <Link className="admin-home" href="/admin/inventory">
             ← Inventory
           </Link>
-          <Link className="admin-home" href={`/admin/products/${product.id}`}>
-            Edit product
-          </Link>
-          <Link className="button button-primary" href={`/admin/inventory/receive?item=${product.id}`}>
-            Receive shipment
-          </Link>
+          {can(access, "products") ? (
+            <Link className="admin-home" href={`/admin/products/${product.id}`}>
+              Edit product
+            </Link>
+          ) : null}
+          {can(access, "inventory_receive") ? (
+            <Link className="button button-primary" href={`/admin/inventory/receive?item=${product.id}`}>
+              Receive shipment
+            </Link>
+          ) : null}
         </div>
       </header>
       {message ? <p className="success-message">{message}</p> : null}
@@ -111,6 +116,7 @@ export default async function InventoryItemPage({
         </p>
       </section>
 
+      {canAdjust ? (
       <div className="inventory-forms">
         {tracked ? (
           <form action={adjustStock} className="admin-form">
@@ -178,6 +184,7 @@ export default async function InventoryItemPage({
           <button className="button">Save settings</button>
         </form>
       </div>
+      ) : null}
 
       <section className="report-section">
         <div className="report-heading">

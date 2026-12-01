@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AUDIT_AREAS, auditAreaLabel, auditSummary } from "@/lib/audit";
 import { createClient } from "@/lib/supabase/server";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -39,13 +40,7 @@ export default async function AuditLogPage({
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) redirect("/login?next=/admin/audit-log");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  if (role?.role !== "admin")
-    redirect("/admin?error=The+audit+log+is+limited+to+administrators.");
+  await requirePagePermission(supabase, claims.claims.sub, "audit_log");
 
   const area = params.area && AUDIT_AREAS[params.area] ? params.area : "";
   const who = ["staff", "system"].includes(params.who ?? "") ? params.who! : "";

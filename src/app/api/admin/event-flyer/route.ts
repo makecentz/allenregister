@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { can } from "@/lib/permissions";
+import { loadStaffAccess } from "@/lib/staff-access";
 
 const BUCKET = "event-flyers";
 const ALLOWED: Record<string, string> = {
@@ -21,8 +23,9 @@ export async function POST(request: Request) {
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;
   if (!userId) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
-  const { data: role } = await supabase.from("staff_roles").select("role").eq("user_id", userId).maybeSingle();
-  if (!role) return NextResponse.json({ error: "Staff access required." }, { status: 403 });
+  const access = await loadStaffAccess(supabase, userId);
+  if (!can(access, "catalog"))
+    return NextResponse.json({ error: "The Classes, camp, events and instructors permission is required." }, { status: 403 });
 
   const body = (await request.json().catch(() => null)) as { name?: unknown; type?: unknown; size?: unknown } | null;
   const type = typeof body?.type === "string" ? body.type : "";

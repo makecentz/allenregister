@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -21,12 +22,7 @@ export default async function AdminCustomersPage() {
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   if (!user) redirect("/login?next=/admin/customers");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  await requirePagePermission(supabase, user.sub, "customers");
 
   const [{ data: registrations }, { data: orders }, { data: ticketOrders }] =
     await Promise.all([

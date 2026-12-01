@@ -8,6 +8,8 @@ import {
 } from "@/lib/inventory";
 import { type Movement, MovementTable } from "@/components/inventory-history";
 import { createClient } from "@/lib/supabase/server";
+import { can } from "@/lib/permissions";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -44,12 +46,11 @@ export default async function InventoryDashboardPage({
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) redirect("/login?next=/admin/inventory");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  const access = await requirePagePermission(supabase, claims.claims.sub, [
+    "inventory_receive",
+    "inventory_adjust",
+  ]);
+  const canReceive = can(access, "inventory_receive");
 
   const thirtyDaysAgo = daysAgo(30).toISOString();
   const [{ data: productRows }, { data: movementRows }, { data: salesRows }, { data: shipmentRows }] =
@@ -125,12 +126,16 @@ export default async function InventoryDashboardPage({
           <Link className="admin-home" href="/admin">
             Staff portal
           </Link>
-          <Link className="admin-home" href="/admin/products">
-            Edit products
-          </Link>
-          <Link className="button button-primary" href="/admin/inventory/receive">
-            Receive shipment
-          </Link>
+          {can(access, "products") ? (
+            <Link className="admin-home" href="/admin/products">
+              Edit products
+            </Link>
+          ) : null}
+          {canReceive ? (
+            <Link className="button button-primary" href="/admin/inventory/receive">
+              Receive shipment
+            </Link>
+          ) : null}
         </div>
       </header>
       <p className="admin-page-intro">
@@ -216,7 +221,7 @@ export default async function InventoryDashboardPage({
       <section className="report-section">
         <div className="report-heading">
           <h2>Recent shipments</h2>
-          <Link href="/admin/inventory/receive">Receive shipment</Link>
+          {canReceive ? <Link href="/admin/inventory/receive">Receive shipment</Link> : null}
         </div>
         <div className="admin-table inventory-shipment-table">
           <div className="admin-table-head">

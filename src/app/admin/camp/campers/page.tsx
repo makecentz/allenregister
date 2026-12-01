@@ -4,6 +4,7 @@ import { PrintButton } from "@/components/print-button";
 import { ageOn, formatDateRange } from "@/lib/camp";
 import { createClient } from "@/lib/supabase/server";
 import "./campers.css";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -45,12 +46,7 @@ export default async function AdminCampersPage({
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   if (!user) redirect("/login?next=/admin/camp/campers");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  await requirePagePermission(supabase, user.sub, ["catalog", "attendance"]);
 
   const statuses = include === "unpaid" ? ["confirmed", "pending_payment", "draft"] : ["confirmed"];
   const { data: weeks } = await supabase

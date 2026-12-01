@@ -22,3 +22,12 @@
 .membership-benefits{background:var(--cream);display:grid;gap:clamp(1.5rem,5vw,4rem);grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);margin-top:3rem;padding:clamp(1.5rem,4vw,3rem)}.membership-benefits h2{font-size:clamp(2.2rem,4vw,3.4rem)}.membership-benefits>div>p:not(.eyebrow){line-height:1.55}.membership-benefits ul{display:grid;gap:.75rem;list-style:none;margin:0;padding:0}.membership-benefits li{border-bottom:1px solid #ded6cf;font-weight:700;line-height:1.4;padding:0 0 .75rem 1.6rem;position:relative}.membership-benefits li::before{color:var(--red);content:"✓";font-weight:900;left:0;position:absolute}
 .catalog-page .membership-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.catalog-page .membership-card{display:flex;flex-direction:column;padding:0}.membership-image{aspect-ratio:4/3;background:#7855a2;overflow:hidden;position:relative}.membership-image img{object-fit:cover}.membership-image.clay{background:#a05c45}.membership-image.green{background:#315d52}.membership-image.red{background:var(--red)}.membership-card-body{display:flex;flex:1;flex-direction:column;padding:clamp(1.25rem,3vw,2rem)}.membership-card-body h2{font-size:clamp(2rem,3.5vw,3rem)}.catalog-page .membership-card-body>p:not(.eyebrow){line-height:1.55;margin-bottom:1.5rem;min-height:0}.membership-card-body .button,.membership-card-body button{margin-top:auto;align-self:flex-start}.membership-note{margin-top:2.5rem;max-width:44rem}
 @media(max-width:1000px){.catalog-page .membership-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.membership-benefits{grid-template-columns:1fr}}@media(max-width:560px){.catalog-page .membership-grid{grid-template-columns:1fr}}
+
+/* Scholarship application */
+.scholarship-notes{background:var(--cream,#f7f1ea);margin:1.5rem 0;padding:1.25rem 1.5rem}.scholarship-notes h2{margin-top:0}.scholarship-notes li{margin:.4rem 0}
+.scholarship-status{margin:1.5rem 0}.scholarship-actions{display:flex;flex-wrap:wrap;gap:.75rem}
+.scholarship-form fieldset{border:1px solid #ded6cf;display:grid;gap:1rem;margin:0 0 1.5rem;padding:1.25rem}.scholarship-form legend{font-weight:900;padding:0 .4rem}
+.scholarship-form small,.scholarship-form .field-help{display:block;font-size:.85rem;font-weight:400;opacity:.8}
+.scholarship-form details summary{cursor:pointer;font-weight:800;margin:.25rem 0 .75rem}
+.scholarship-choice{display:grid;gap:.4rem}.scholarship-choice p{margin:0 0 .25rem}.scholarship-choice label{align-items:center;display:flex;gap:.5rem;font-weight:600}
+.scholarship-choice input[type=radio]{width:auto}

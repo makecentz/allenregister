@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { can } from "@/lib/permissions";
+import { loadStaffAccess } from "@/lib/staff-access";
 
 type OrderRow = {
   id: string;
@@ -21,12 +23,8 @@ export async function GET() {
   const user = claimsData?.claims;
   if (!user)
     return new NextResponse("Authentication required", { status: 401 });
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role) return new NextResponse("Staff access required", { status: 403 });
+  const access = await loadStaffAccess(supabase, user.sub);
+  if (!can(access, "reports")) return new NextResponse("The Reports permission is required", { status: 403 });
   const { data, error } = await supabase
     .from("orders")
     .select(

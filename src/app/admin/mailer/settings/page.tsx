@@ -11,7 +11,7 @@ export default async function MailerSettingsPage({
   searchParams: Promise<{ message?: string; error?: string }>;
 }) {
   const { message, error } = await searchParams;
-  const { supabase, isAdmin } = await mailerPage("/admin/mailer/settings");
+  const { supabase, canManageSettings } = await mailerPage("/admin/mailer/settings", ["mailer", "mailer_settings"]);
   const settings = await getMailerSettings(supabase);
   const base = siteUrl();
   const fromEmail = settings.from_email ?? process.env.MAILER_FROM_EMAIL ?? null;
@@ -48,7 +48,7 @@ export default async function MailerSettingsPage({
 
       <form action={saveMailerSettings} className="admin-form">
         <h2>Sender and footer</h2>
-        <fieldset disabled={!isAdmin}>
+        <fieldset disabled={!canManageSettings}>
           <div className="admin-form-grid">
             <label>
               From name
@@ -79,9 +79,9 @@ export default async function MailerSettingsPage({
             <input defaultChecked={settings.double_opt_in} name="doubleOptIn" type="checkbox" value="yes" />
             Ask people who use the sign-up form to confirm by email (double opt-in, recommended)
           </label>
-          {isAdmin ? <button className="button button-primary">Save settings</button> : null}
+          {canManageSettings ? <button className="button button-primary">Save settings</button> : null}
         </fieldset>
-        {!isAdmin ? <p className="small-note">Only admins can change these settings.</p> : null}
+        {!canManageSettings ? <p className="small-note">Changing these settings needs the Mailer settings permission.</p> : null}
       </form>
 
       <section className="admin-form">

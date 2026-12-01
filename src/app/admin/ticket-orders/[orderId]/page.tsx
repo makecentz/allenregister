@@ -18,6 +18,8 @@ import {
   money,
 } from "@/lib/box-office";
 import { createClient } from "@/lib/supabase/server";
+import { can } from "@/lib/permissions";
+import { requirePagePermission } from "@/lib/staff-access";
 import { formatEventWhen } from "@/lib/event-times";
 
 export const instant = false;
@@ -85,12 +87,12 @@ export default async function TicketOrderDetailPage({
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) redirect(`/login?next=/admin/ticket-orders/${orderId}`);
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  const access = await requirePagePermission(supabase, claims.claims.sub, [
+    "orders",
+    "box_office",
+    "ticket_exchanges",
+    "refunds",
+  ]);
 
   const { data: orderData } = await supabase
     .from("ticket_orders")
@@ -130,19 +132,23 @@ export default async function TicketOrderDetailPage({
   const issued = tickets.filter((ticket) => ticket.status === "issued");
   const checkedIn = tickets.some((ticket) => ticket.status === "checked_in");
   const exchanged = tickets.some((ticket) => ticket.status === "exchanged");
-  const canExchange = order.status === "paid" && issued.length > 0;
+  const canExchange =
+    can(access, "ticket_exchanges") && order.status === "paid" && issued.length > 0;
   const canVoid =
+    can(access, "box_office") &&
     order.sales_channel === "box_office" &&
     order.status === "paid" &&
     order.payment_method !== "stripe" &&
     !checkedIn &&
     !exchanged;
   const canRefund =
+    can(access, "refunds") &&
     order.status === "paid" &&
     Boolean(order.stripe_payment_intent_id) &&
     !checkedIn &&
     !exchanged;
   const canCancelPending =
+    can(access, "box_office") &&
     order.sales_channel === "box_office" && order.status === "pending_payment";
   const dates = canExchange ? await getUpcomingEventDates(supabase) : [];
   const qrCodes = new Map(

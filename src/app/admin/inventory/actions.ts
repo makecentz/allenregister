@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dollarsToCents, wholeNumber } from "@/lib/inventory";
-import { createClient } from "@/lib/supabase/server";
+import type { Permission } from "@/lib/permissions";
+import { requireStaffPermission } from "@/lib/staff-access";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 function text(formData: FormData, name: string) {
   return String(formData.get(name) ?? "").trim();
@@ -14,17 +16,8 @@ function go(path: string, key: "message" | "error", value: string): never {
   redirect(`${path}${join}${key}=${encodeURIComponent(value)}`);
 }
 
-async function staffClient(next: string) {
-  const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims) redirect(`/login?next=${encodeURIComponent(next)}`);
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
-  return supabase;
+async function staffClient(next: string, permission: Permission | readonly Permission[]) {
+  return requireStaffPermission(permission, next);
 }
 
 function refreshInventory(itemId?: string) {
@@ -35,7 +28,7 @@ function refreshInventory(itemId?: string) {
 }
 
 export async function receiveShipment(formData: FormData) {
-  const supabase = await staffClient("/admin/inventory/receive");
+  const { supabase } = await staffClient("/admin/inventory/receive", "inventory_receive");
   const lines: { item_id: string; quantity: number; unit_cost_cents: number | null }[] = [];
   for (const itemId of formData.getAll("itemId").map(String)) {
     const quantity = wholeNumber(text(formData, `qty_${itemId}`));
@@ -70,7 +63,7 @@ export async function receiveShipment(formData: FormData) {
 export async function adjustStock(formData: FormData) {
   const itemId = text(formData, "itemId");
   const back = `/admin/inventory/${itemId}`;
-  const supabase = await staffClient(back);
+  const { supabase } = await staffClient(back, "inventory_adjust");
   const quantity = wholeNumber(text(formData, "newQuantity"));
   if (quantity === null || Number.isNaN(quantity))
     go(back, "error", "Enter the number of items on the shelf now.");
@@ -88,7 +81,7 @@ export async function adjustStock(formData: FormData) {
 export async function updateStockSettings(formData: FormData) {
   const itemId = text(formData, "itemId");
   const back = `/admin/inventory/${itemId}`;
-  const supabase = await staffClient(back);
+  const { userId } = await staffClient(back, "inventory_adjust");
   const threshold = wholeNumber(text(formData, "lowStockThreshold"));
   if (threshold === null || Number.isNaN(threshold) || threshold > 100000)
     go(back, "error", "The low-stock alert must be a whole number.");
@@ -98,7 +91,9 @@ export async function updateStockSettings(formData: FormData) {
   const tracking = text(formData, "tracking");
   if (tracking === "start") update.inventory_quantity = 0;
   if (tracking === "stop") update.inventory_quantity = null;
-  const { error } = await supabase
+  // Product edits need the Shop products permission in the database, so this
+  // stock setting is saved by the server for the permitted staff member.
+  const { error } = await createAdminClient(userId)
     .from("catalog_items")
     .update(update)
     .eq("id", itemId)
@@ -118,7 +113,7 @@ export async function updateStockSettings(formData: FormData) {
 
 export async function restockOrder(formData: FormData) {
   const orderId = text(formData, "orderId");
-  const supabase = await staffClient("/admin/orders");
+  const { supabase } = await staffClient("/admin/orders", ["refunds", "inventory_adjust"]);
   const { data, error } = await supabase.rpc("restock_refunded_order", {
     p_order_id: orderId,
   });

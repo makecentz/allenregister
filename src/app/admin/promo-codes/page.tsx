@@ -5,6 +5,7 @@ import {
   setPromoCodeActive,
 } from "@/app/admin/discount-actions";
 import { createClient } from "@/lib/supabase/server";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -26,12 +27,7 @@ export default async function PromoCodesPage({
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) redirect("/login?next=/admin/promo-codes");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  await requirePagePermission(supabase, claims.claims.sub, "discounts");
   const { data: codes } = await supabase
     .from("promo_codes")
     .select(

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { can } from "@/lib/permissions";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -32,12 +34,7 @@ export default async function ReportsPage() {
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   if (!user) redirect("/login?next=/admin/reports");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  const access = await requirePagePermission(supabase, user.sub, "reports");
 
   const [
     { count: catalogCount },
@@ -138,6 +135,11 @@ export default async function ReportsPage() {
           <a className="button" href="/admin/reports/revenue.csv">
             Export revenue CSV
           </a>
+          {can(access, "scholarships") ? (
+            <Link className="button" href="/admin/reports/scholarships">
+              Scholarship report
+            </Link>
+          ) : null}
         </div>
       </header>
       <section className="report-grid">
