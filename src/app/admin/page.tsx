@@ -357,7 +357,11 @@ export default async function AdminPage() {
         </Link>
         <Link href="/admin/products">
           <strong>Shop</strong>
-          <span>Manage inventory and merchandise</span>
+          <span>Add and edit shop products</span>
+        </Link>
+        <Link href="/admin/inventory">
+          <strong>Inventory</strong>
+          <span>Stock levels, shipments and low-stock alerts</span>
         </Link>
         <Link href="/admin/orders">
           <strong>Orders</strong>

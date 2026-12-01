@@ -289,13 +289,17 @@ function productPayload(
   const priceCents = moneyToCents(text(formData, "price"));
   const inventoryText = text(formData, "inventoryQuantity");
   const inventoryQuantity = inventoryText ? Number(inventoryText) : null;
+  const thresholdText = text(formData, "lowStockThreshold");
+  const lowStockThreshold = thresholdText ? Number(thresholdText) : 5;
   const imageUrl = text(formData, "imageUrl");
   if (
     !title ||
     !["draft", "published", "archived"].includes(status) ||
     priceCents === null ||
     (inventoryQuantity !== null &&
-      (!Number.isInteger(inventoryQuantity) || inventoryQuantity < 0))
+      (!Number.isInteger(inventoryQuantity) || inventoryQuantity < 0)) ||
+    !Number.isInteger(lowStockThreshold) ||
+    lowStockThreshold < 0
   )
     return null;
   if (imageUrl) {
@@ -313,6 +317,7 @@ function productPayload(
     audience: text(formData, "category") || "Shop",
     price_cents: priceCents,
     inventory_quantity: inventoryQuantity,
+    low_stock_threshold: lowStockThreshold,
     image_path: imageUrl || null,
     requires_registration: false,
     published_at: status === "published" ? new Date().toISOString() : null,
@@ -364,9 +369,13 @@ export async function updateProduct(formData: FormData) {
     redirect(
       `/admin/products/${itemId}?error=Please+complete+the+required+product+details.`,
     );
+  // Stock on hand is changed on the inventory page, so a stale product form
+  // can never overwrite sales or shipments recorded since it was opened.
+  const { inventory_quantity: _stock, ...productDetails } = payload;
+  void _stock;
   const { error } = await supabase
     .from("catalog_items")
-    .update(payload)
+    .update(productDetails)
     .eq("id", itemId);
   if (error)
     redirect(

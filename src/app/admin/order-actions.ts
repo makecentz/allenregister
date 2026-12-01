@@ -98,9 +98,28 @@ export async function refundCommerceOrder(formData: FormData) {
       `/admin/orders?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to request the refund.")}`,
     );
   }
+  let restocked = 0;
+  if (value(formData, "restock") === "yes") {
+    const { data, error } = await supabase.rpc("restock_refunded_order", {
+      p_order_id: order.id,
+    });
+    if (error)
+      redirect(
+        `/admin/orders?error=${encodeURIComponent(`The refund was requested, but the items could not be returned to stock: ${error.message}`)}`,
+      );
+    restocked = Number(data ?? 0);
+    revalidatePath("/admin/inventory");
+    revalidatePath("/shop");
+  }
   revalidatePath("/admin/orders");
   revalidatePath("/account");
-  redirect("/admin/orders?message=Refund+requested+through+Stripe");
+  redirect(
+    `/admin/orders?message=${encodeURIComponent(
+      restocked
+        ? `Refund requested through Stripe and ${restocked} ${restocked === 1 ? "item" : "items"} returned to stock.`
+        : "Refund requested through Stripe.",
+    )}`,
+  );
 }
 
 export async function refundTicketOrder(formData: FormData) {
