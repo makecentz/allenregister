@@ -387,6 +387,21 @@ export async function updateProduct(formData: FormData) {
   redirect("/admin/products?message=Product+updated");
 }
 
+/** Flyer URL from the event form's uploader; only https links are kept. */
+function eventImageUrl(formData: FormData) {
+  const value = text(formData, "imageUrl");
+  try {
+    return value && new URL(value).protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function runningTimeMinutes(formData: FormData) {
+  const minutes = Number(text(formData, "runningTime"));
+  return Number.isInteger(minutes) && minutes > 0 && minutes < 10000 ? minutes : null;
+}
+
 function eventPayload(
   formData: FormData,
   existingMetadata: Record<string, unknown> = {},
@@ -442,6 +457,7 @@ function eventPayload(
       starts_on: times.startsOn,
       ends_on: times.endsOn,
       location: text(formData, "location") || null,
+      image_path: eventImageUrl(formData),
       capacity,
       price_cents: Math.min(...tiers.map((tier) => tier.priceCents ?? 0)),
       requires_registration: false,
@@ -449,6 +465,8 @@ function eventPayload(
       metadata: {
         ...existingMetadata,
         presenter: text(formData, "presenter") || null,
+        running_time_minutes: runningTimeMinutes(formData),
+        refund_policy: text(formData, "refundPolicy") || null,
       },
     },
     session: {
