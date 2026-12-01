@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { escapeEmailHtml, sendTransactionalEmail } from "@/lib/email";
 import { parseEventTimes } from "@/lib/event-times";
+import { parseTierField, planTierSync, type ParsedTier } from "@/lib/ticket-tiers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Permission } from "@/lib/permissions";
 import { requireStaffPermission } from "@/lib/staff-access";
@@ -400,30 +401,8 @@ function eventPayload(
     (capacity !== null && (!Number.isInteger(capacity) || capacity < 1))
   )
     return null;
-  const tiers = text(formData, "ticketTiers")
-    .split("\n")
-    .map((line, index) => {
-      const [name, price, tierCapacity] = line
-        .split("|")
-        .map((value) => value.trim());
-      const priceCents = moneyToCents(price);
-      const parsedCapacity = tierCapacity ? Number(tierCapacity) : null;
-      return { name, priceCents, capacity: parsedCapacity, sort_order: index };
-    })
-    .filter(
-      (tier) => tier.name || tier.priceCents !== 0 || tier.capacity !== null,
-    );
-  if (
-    !tiers.length ||
-    tiers.some(
-      (tier) =>
-        !tier.name ||
-        tier.priceCents === null ||
-        (tier.capacity !== null &&
-          (!Number.isInteger(tier.capacity) || tier.capacity < 1)),
-    )
-  )
-    return null;
+  const tiers = parseTierField(text(formData, "ticketTiers"));
+  if (!tiers) return null;
   return {
     item: {
       title,
@@ -436,7 +415,7 @@ function eventPayload(
       location: text(formData, "location") || null,
       image_path: eventImageUrl(formData),
       capacity,
-      price_cents: Math.min(...tiers.map((tier) => tier.priceCents ?? 0)),
+      price_cents: Math.min(...tiers.map((tier) => tier.price_cents)),
       requires_registration: false,
       published_at: status === "published" ? new Date().toISOString() : null,
       metadata: {
@@ -455,6 +434,67 @@ function eventPayload(
     },
     tiers,
   };
+}
+
+/**
+ * Saves edited tiers in place: existing tiers are updated (so sold tickets stay
+ * attached), new ones inserted, and removed ones deleted, or just taken off
+ * sale when tickets already reference them.
+ */
+async function syncTicketTiers(
+  supabase: Awaited<ReturnType<typeof requireStaff>>,
+  sessionId: string,
+  tiers: ParsedTier[],
+) {
+  const { data: existing, error: loadError } = await supabase
+    .from("ticket_types")
+    .select("id,capacity")
+    .eq("event_session_id", sessionId);
+  if (loadError) return loadError.message;
+  const ids = (existing ?? []).map((tier) => tier.id);
+  const { data: used, error: usedError } = ids.length
+    ? await supabase.from("tickets").select("ticket_type_id").in("ticket_type_id", ids)
+    : { data: [], error: null };
+  if (usedError) return usedError.message;
+  const withTickets = new Set((used ?? []).map((ticket) => ticket.ticket_type_id));
+  const plan = planTierSync(
+    tiers,
+    (existing ?? []).map((tier) => ({
+      id: tier.id,
+      capacity: tier.capacity,
+      hasTickets: withTickets.has(tier.id),
+    })),
+  );
+  for (const tier of plan.updates) {
+    const { id, ...fields } = tier;
+    const { error } = await supabase
+      .from("ticket_types")
+      .update({ ...fields, is_active: true, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("event_session_id", sessionId);
+    if (error) return error.message;
+  }
+  if (plan.retires.length) {
+    const { error } = await supabase
+      .from("ticket_types")
+      .update({ is_active: false, updated_at: new Date().toISOString() })
+      .in("id", plan.retires);
+    if (error) return error.message;
+  }
+  if (plan.deletes.length) {
+    const { error } = await supabase
+      .from("ticket_types")
+      .delete()
+      .in("id", plan.deletes);
+    if (error) return error.message;
+  }
+  if (plan.inserts.length) {
+    const { error } = await supabase
+      .from("ticket_types")
+      .insert(plan.inserts.map((tier) => ({ ...tier, event_session_id: sessionId })));
+    if (error) return error.message;
+  }
+  return null;
 }
 
 export async function createEvent(formData: FormData) {
@@ -489,7 +529,14 @@ export async function createEvent(formData: FormData) {
   const { error: tierError } = await supabase
     .from("ticket_types")
     .insert(
-      payload.tiers.map((tier) => ({ ...tier, event_session_id: session.id })),
+      payload.tiers.map((tier) => ({
+        name: tier.name,
+        description: tier.description,
+        price_cents: tier.price_cents,
+        capacity: tier.capacity,
+        sort_order: tier.sort_order,
+        event_session_id: session.id,
+      })),
     );
   if (tierError)
     redirect(
@@ -543,23 +590,9 @@ export async function updateEvent(formData: FormData) {
     redirect(
       `/admin/events/${itemId}?error=${encodeURIComponent(sessionError.message)}`,
     );
-  const { error: removeError } = await supabase
-    .from("ticket_types")
-    .delete()
-    .eq("event_session_id", session.id);
-  if (removeError)
-    redirect(
-      `/admin/events/${itemId}?error=${encodeURIComponent(removeError.message)}`,
-    );
-  const { error: tierError } = await supabase
-    .from("ticket_types")
-    .insert(
-      payload.tiers.map((tier) => ({ ...tier, event_session_id: session.id })),
-    );
+  const tierError = await syncTicketTiers(supabase, session.id, payload.tiers);
   if (tierError)
-    redirect(
-      `/admin/events/${itemId}?error=${encodeURIComponent(tierError.message)}`,
-    );
+    redirect(`/admin/events/${itemId}?error=${encodeURIComponent(tierError)}`);
   revalidatePath("/events");
   revalidatePath("/admin/events");
   redirect("/admin/events?message=Event+updated");
