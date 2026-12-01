@@ -4,41 +4,82 @@ import Link from "next/link";
 
 export const instant = false;
 
+type Program = "adults" | "youth" | "ceramics";
+
+const programs: { key: Program; label: string }[] = [
+  { key: "adults", label: "Adults" },
+  { key: "youth", label: "Youth" },
+  { key: "ceramics", label: "Ceramics" },
+];
+
+const isYouth = (audience: string) => /youth|teen|kid|child/i.test(audience);
+const isCeramics = (medium: string, courseCode?: string | null) =>
+  /ceramic|pottery|clay|wheel/i.test(medium) || /-CER-/i.test(courseCode ?? "");
+
+function matchesProgram(
+  item: { audience: string; medium: string; courseCode?: string | null },
+  program: Program,
+) {
+  if (program === "ceramics") return isCeramics(item.medium, item.courseCode);
+  if (program === "youth") return isYouth(item.audience);
+  return /adult/i.test(item.audience);
+}
+
+// One color per program. Ceramics wins over audience, so an adult ceramics
+// class is the ceramics color.
+function programTone(item: {
+  audience: string;
+  medium: string;
+  courseCode?: string | null;
+}) {
+  if (isCeramics(item.medium, item.courseCode)) return "ceramics";
+  if (isYouth(item.audience)) return "youth";
+  return "adults";
+}
+
 const classes = [
   {
     audience: "Adults",
     title: "Tuesday Morning Pottery: Handbuilding with Function",
+    medium: "Ceramics",
     detail: "Tuesdays · 10:00 AM–1:00 PM · 8 sessions",
     price: "$315",
-    tone: "clay",
   },
   {
     audience: "Adults",
     title: "Introduction to Wheel Throwing",
+    medium: "Ceramics",
     detail: "Tuesdays · 6:30–9:30 PM · 9 sessions",
     price: "$340",
-    tone: "sun",
   },
   {
     audience: "All ages",
     title: "Ceramics Open Studio",
+    medium: "Ceramics",
     detail: "Tuesdays · 1:00–4:00 PM · 9 sessions",
     price: "$185",
-    tone: "violet",
   },
   {
     audience: "Youth",
     title: "After School Studio: Youth Theater",
+    medium: "Theater",
     detail: "Tuesdays · 4:00–5:30 PM · 8 sessions",
     price: "$120",
-    tone: "red",
   },
 ] as const;
 
-export default async function ClassesPage() {
+export default async function ClassesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ program?: string }>;
+}) {
+  const { program: requested } = await searchParams;
+  const program = programs.find(
+    (option) => option.key === requested?.toLowerCase(),
+  )?.key;
   const publishedClasses = await getPublishedCatalogItems("class");
-  const items = publishedClasses.length
-    ? publishedClasses.map((item, index) => {
+  const allItems = publishedClasses.length
+    ? publishedClasses.map((item) => {
         const metadata = item.metadata as {
           course_code?: string;
           instructor?: string;
@@ -77,7 +118,6 @@ export default async function ClassesPage() {
           memberPrice,
           materials,
           availability: metadata.availability,
-          tone: ["clay", "sun", "violet", "red"][index % 4],
         };
       })
     : classes.map((item) => ({
@@ -87,11 +127,15 @@ export default async function ClassesPage() {
         priceCents: 0,
         courseCode: null,
         instructor: null,
-        medium: "All Media",
         memberPrice: null,
         materials: "",
         availability: "open",
       }));
+  const items = (
+    program
+      ? allItems.filter((item) => matchesProgram(item, program))
+      : allItems
+  ).map((item) => ({ ...item, tone: programTone(item) }));
   return (
     <SiteFrame>
       <main className="catalog-page">
@@ -103,12 +147,31 @@ export default async function ClassesPage() {
             curiosity.
           </p>
         </section>
-        <section className="catalog-tools" aria-label="Class filters">
-          <button className="filter-pill">All programs</button>
-          <button className="filter-pill">Adults</button>
-          <button className="filter-pill">Youth</button>
-          <button className="filter-pill">Ceramics</button>
+        <section className="catalog-tools class-filters" aria-label="Class filters">
+          <Link
+            aria-current={program ? undefined : "page"}
+            className={`filter-pill${program ? "" : " active"}`}
+            href="/classes"
+          >
+            All programs
+          </Link>
+          {programs.map((option) => (
+            <Link
+              aria-current={program === option.key ? "page" : undefined}
+              className={`filter-pill filter-${option.key}${program === option.key ? " active" : ""}`}
+              href={`/classes?program=${option.key}`}
+              key={option.key}
+            >
+              {option.label}
+            </Link>
+          ))}
         </section>
+        {items.length === 0 ? (
+          <p className="class-empty">
+            No {programs.find((option) => option.key === program)?.label.toLowerCase()}{" "}
+            classes are open right now. <Link href="/classes">See all programs</Link>.
+          </p>
+        ) : null}
         <section className="class-list" aria-label="Available classes">
           {items.map((item) => (
             <article className="class-card" key={item.id ?? item.title}>
