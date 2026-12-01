@@ -108,5 +108,5 @@ stock count.
   `src/lib/staff-access.ts`. The list lives in `src/lib/permissions.ts` and
   must match `public.staff_permission_types` (a unit test checks).
 
-Tests: `supabase/tests/09_staff_permissions.sql` and
+Tests: `supabase/tests/10_staff_permissions.sql` and
 `src/lib/__tests__/permissions.test.ts`.

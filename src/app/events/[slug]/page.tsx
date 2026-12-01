@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFrame } from "@/components/site-frame";
 import { getPublicEventBySlug } from "@/lib/events";
+import { eventEndDateText, eventTimeText } from "@/lib/event-times";
 import { TicketCheckout } from "@/components/ticket-checkout";
 import { createClient } from "@/lib/supabase/server";
 export const instant = false;
@@ -32,17 +33,27 @@ export default async function EventDetailPage({
             </p>
             {event.sessions.map((session) => (
               <dl key={session.id}>
-                <dt>When</dt>
+                <dt>Date</dt>
                 <dd>
                   {new Intl.DateTimeFormat("en-US", {
                     weekday: "long",
                     month: "long",
                     day: "numeric",
                     year: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
+                    timeZone: "America/New_York",
                   }).format(new Date(session.starts_at))}
+                  {eventEndDateText(session)
+                    ? ` – ${eventEndDateText(session)}`
+                    : ""}
                 </dd>
+                {session.doors_open_at ? (
+                  <>
+                    <dt>Doors open</dt>
+                    <dd>{eventTimeText({ starts_at: session.doors_open_at })}</dd>
+                  </>
+                ) : null}
+                <dt>Show starts</dt>
+                <dd>{eventTimeText({ starts_at: session.starts_at })}</dd>
                 <dt>Where</dt>
                 <dd>
                   {session.location ??

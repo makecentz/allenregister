@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatEventWhen } from "@/lib/event-times";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -82,7 +83,7 @@ export default async function AccountPage({
   const { data: tickets } = await supabase
     .from("tickets")
     .select(
-      "id,ticket_code,status,ticket_types(name,catalog_sessions(starts_at,location,catalog_items(title))),ticket_orders!inner(account_id)",
+      "id,ticket_code,status,ticket_types(name,catalog_sessions(starts_at,doors_open_at,ends_at,location,catalog_items(title))),ticket_orders!inner(account_id)",
     )
     .eq("ticket_orders.account_id", user.sub)
     .in("status", ["issued", "checked_in"])
@@ -411,6 +412,8 @@ export default async function AccountPage({
                   name?: string;
                   catalog_sessions?: {
                     starts_at?: string;
+                    doors_open_at?: string | null;
+                    ends_at?: string | null;
                     catalog_items?: { title?: string } | null;
                   } | null;
                 } | null;
@@ -420,6 +423,8 @@ export default async function AccountPage({
                       {type?.catalog_sessions?.catalog_items?.title ??
                         "Allens Lane event"}
                     </strong>
+                    <br />
+                    <span>{formatEventWhen(type?.catalog_sessions ?? {})}</span>
                     <br />
                     <span>
                       {type?.name ?? "Admission"} ·{" "}

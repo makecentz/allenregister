@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { escapeEmailHtml, sendTransactionalEmail } from "@/lib/email";
+import { formatEventWhen } from "@/lib/event-times";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const BOX_OFFICE_PAYMENT_METHODS = [
@@ -56,6 +57,8 @@ type TicketEmailRow = {
     name?: string;
     catalog_sessions?: {
       starts_at?: string;
+      doors_open_at?: string | null;
+      ends_at?: string | null;
       location?: string | null;
       catalog_items?: { title?: string } | null;
     } | null;
@@ -83,7 +86,7 @@ export async function sendTicketCodesEmail(orderId: string, intro: string) {
   const { data: tickets } = await admin
     .from("tickets")
     .select(
-      "ticket_code,ticket_types(name,catalog_sessions(starts_at,location,catalog_items(title)))",
+      "ticket_code,ticket_types(name,catalog_sessions(starts_at,doors_open_at,ends_at,location,catalog_items(title)))",
     )
     .eq("ticket_order_id", orderId)
     .eq("status", "issued");
@@ -91,9 +94,7 @@ export async function sendTicketCodesEmail(orderId: string, intro: string) {
   if (!rows.length) return;
   const first = rows[0].ticket_types?.catalog_sessions;
   const title = first?.catalog_items?.title ?? "Allens Lane event";
-  const when = first?.starts_at
-    ? eventDateTime.format(new Date(first.starts_at))
-    : "Date to be announced";
+  const when = formatEventWhen(first ?? {}, "full");
   const where = first?.location ?? "Allens Lane Art Center";
   const lines = rows.map(
     (row) => `${row.ticket_types?.name ?? "Admission"}: ${row.ticket_code}`,
@@ -112,6 +113,7 @@ export type EventDateOption = {
   sessionId: string;
   title: string;
   startsAt: string;
+  doorsOpenAt: string | null;
   location: string | null;
   status: string;
   ticketTypes: {
@@ -133,7 +135,7 @@ export async function getUpcomingEventDates(
   const { data: sessions } = await supabase
     .from("catalog_sessions")
     .select(
-      "id,starts_at,location,catalog_items!inner(title,status,item_type,location)",
+      "id,starts_at,doors_open_at,location,catalog_items!inner(title,status,item_type,location)",
     )
     .eq("catalog_items.item_type", "event")
     .neq("catalog_items.status", "archived")
@@ -143,6 +145,7 @@ export async function getUpcomingEventDates(
   const sessionRows = (sessions ?? []) as unknown as {
     id: string;
     starts_at: string;
+    doors_open_at: string | null;
     location: string | null;
     catalog_items: { title: string; status: string; location: string | null };
   }[];
@@ -161,6 +164,7 @@ export async function getUpcomingEventDates(
       sessionId: session.id,
       title: session.catalog_items.title,
       startsAt: session.starts_at,
+      doorsOpenAt: session.doors_open_at,
       location: session.location ?? session.catalog_items.location,
       status: session.catalog_items.status,
       ticketTypes: (types ?? [])

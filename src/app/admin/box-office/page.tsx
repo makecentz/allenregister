@@ -10,6 +10,7 @@ import {
 } from "@/lib/box-office";
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/staff-access";
+import { formatEventWhen } from "@/lib/event-times";
 
 export const instant = false;
 
@@ -102,7 +103,8 @@ export default async function BoxOfficePage({
             <option value="">Choose an event date</option>
             {dates.map((date) => (
               <option key={date.sessionId} value={date.sessionId}>
-                {date.title} · {eventDateTime.format(new Date(date.startsAt))}
+                {date.title} ·{" "}
+                {formatEventWhen({ starts_at: date.startsAt, doors_open_at: date.doorsOpenAt })}
                 {date.status !== "published" ? " (not published)" : ""}
               </option>
             ))}
@@ -122,7 +124,7 @@ export default async function BoxOfficePage({
           <h2>
             {selected.title}
             <small className="admin-row-note">
-              {eventDateTime.format(new Date(selected.startsAt))}
+              {formatEventWhen({ starts_at: selected.startsAt, doors_open_at: selected.doorsOpenAt })}
               {selected.location ? ` · ${selected.location}` : ""}
             </small>
           </h2>
