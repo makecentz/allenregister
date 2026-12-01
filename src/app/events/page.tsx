@@ -1,18 +1,9 @@
 import Link from "next/link";
 import { SiteFrame } from "@/components/site-frame";
 import { getPublicEvents } from "@/lib/events";
+import { eventDateBadge, formatEventWhen } from "@/lib/event-times";
 
 export const instant = false;
-
-const dateParts = (value?: string) =>
-  value
-    ? {
-        month: new Intl.DateTimeFormat("en-US", { month: "short" })
-          .format(new Date(value))
-          .toUpperCase(),
-        day: String(new Date(value).getDate()),
-      }
-    : { month: "TBD", day: "—" };
 
 export default async function EventsPage() {
   const events = await getPublicEvents();
@@ -31,7 +22,7 @@ export default async function EventsPage() {
           <section className="event-list" aria-label="Upcoming events">
             {events.map((event) => {
               const session = event.sessions[0];
-              const date = dateParts(session?.starts_at);
+              const date = eventDateBadge(session?.starts_at);
               const price = session?.ticket_types.length
                 ? Math.min(
                     ...session.ticket_types.map((tier) => tier.price_cents),
@@ -50,7 +41,7 @@ export default async function EventsPage() {
                     </h2>
                     <p>
                       {session
-                        ? `${new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(session.starts_at))} · ${session.location ?? event.location ?? "Allens Lane Art Center"}`
+                        ? `${formatEventWhen(session)} · ${session.location ?? event.location ?? "Allens Lane Art Center"}`
                         : (event.short_description ?? "See event details for complete information.")}
                     </p>
                   </div>

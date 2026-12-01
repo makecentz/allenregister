@@ -18,6 +18,7 @@ import {
   money,
 } from "@/lib/box-office";
 import { createClient } from "@/lib/supabase/server";
+import { formatEventWhen } from "@/lib/event-times";
 
 export const instant = false;
 
@@ -37,6 +38,8 @@ type OrderDetail = {
   created_at: string;
   catalog_sessions: {
     starts_at?: string;
+    doors_open_at?: string | null;
+    ends_at?: string | null;
     location?: string | null;
     catalog_items?: { title?: string; location?: string | null } | null;
   } | null;
@@ -92,7 +95,7 @@ export default async function TicketOrderDetailPage({
   const { data: orderData } = await supabase
     .from("ticket_orders")
     .select(
-      "id,account_id,status,total_cents,sales_channel,payment_method,buyer_name,buyer_email,sold_by,staff_note,exchanged_from_order_id,stripe_payment_intent_id,created_at,catalog_sessions(starts_at,location,catalog_items(title,location))",
+      "id,account_id,status,total_cents,sales_channel,payment_method,buyer_name,buyer_email,sold_by,staff_note,exchanged_from_order_id,stripe_payment_intent_id,created_at,catalog_sessions(starts_at,doors_open_at,ends_at,location,catalog_items(title,location))",
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -158,9 +161,7 @@ export default async function TicketOrderDetailPage({
     ),
   );
   const title = order.catalog_sessions?.catalog_items?.title ?? "Allens Lane event";
-  const when = order.catalog_sessions?.starts_at
-    ? eventDateTime.format(new Date(order.catalog_sessions.starts_at))
-    : "Date to be announced";
+  const when = formatEventWhen(order.catalog_sessions ?? {});
   const where =
     order.catalog_sessions?.location ??
     order.catalog_sessions?.catalog_items?.location ??
@@ -338,7 +339,7 @@ export default async function TicketOrderDetailPage({
               {dates.map((date) => (
                 <optgroup
                   key={date.sessionId}
-                  label={`${date.title} · ${eventDateTime.format(new Date(date.startsAt))}`}
+                  label={`${date.title} · ${formatEventWhen({ starts_at: date.startsAt, doors_open_at: date.doorsOpenAt })}`}
                 >
                   {date.ticketTypes.map((type) => (
                     <option
