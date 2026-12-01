@@ -137,49 +137,45 @@ export async function reviewScholarship(formData: FormData) {
   const now = new Date().toISOString();
 
   if (decision === "approve") {
-    const awardPercent = Number(text(formData, "awardPercent"));
-    const budgetCents = dollarsToCents(text(formData, "awardBudget"));
-    const validUntil = text(formData, "validUntil");
-    if (
-      !Number.isInteger(awardPercent) ||
-      awardPercent < 1 ||
-      awardPercent > 100 ||
-      !budgetCents ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(validUntil) ||
-      validUntil < now.slice(0, 10)
-    )
-      redirect(
-        `${back}?error=Enter+a+percentage,+a+maximum+award+and+a+future+end+date.`,
-      );
-    const { data, error } = await supabase
-      .from("scholarships")
-      .update({
-        status: "approved",
-        award_percent: awardPercent,
-        award_budget_cents: budgetCents,
-        valid_until: validUntil,
-        staff_note: staffNote,
-        reviewed_by: userId,
-        reviewed_at: now,
-        updated_at: now,
-      })
-      .eq("id", id)
-      .eq("status", "submitted")
-      .select("account_id")
-      .maybeSingle();
-    if (error || !data)
-      redirect(
-        `${back}?error=${encodeURIComponent(error?.message ?? "That application was already reviewed.")}`,
-      );
-    const message = `Good news! Allens Lane approved a ${awardPercent}% scholarship for your household, up to $${(budgetCents / 100).toFixed(2)} through ${validUntil}. It will be applied automatically when you pay for a class or camp registration.`;
-    await sendTransactionalEmail({
-      to: await applicantEmail(data.account_id),
-      subject: "Your Allens Lane scholarship was approved",
-      html: `<p>${escapeEmailHtml(message)}</p>${staffNote ? `<p>${escapeEmailHtml(staffNote)}</p>` : ""}`,
-      text: `${message}${staffNote ? `\n\n${staffNote}` : ""}`,
+    // Approved scholarships are paid as household account credit.
+    const amountCents = dollarsToCents(text(formData, "awardAmount"));
+    const periodStart = text(formData, "periodStart") || null;
+    const periodEnd = text(formData, "periodEnd") || null;
+    const isDate = (value: string | null) =>
+      value === null || /^\d{4}-\d{2}-\d{2}$/.test(value);
+    if (!amountCents || !isDate(periodStart) || !isDate(periodEnd))
+      redirect(`${back}?error=Enter+the+award+amount+in+dollars+and+valid+dates.`);
+    if (periodStart && periodEnd && periodEnd < periodStart)
+      redirect(`${back}?error=The+award+period+must+end+after+it+starts.`);
+    const { error } = await supabase.rpc("approve_scholarship_credit", {
+      p_scholarship_id: id,
+      p_amount_cents: amountCents,
+      p_period_start: periodStart,
+      p_period_end: periodEnd,
+      p_staff_note: staffNote,
     });
+    if (error) redirect(`${back}?error=${encodeURIComponent(error.message)}`);
+    const { data } = await supabase
+      .from("scholarships")
+      .select("account_id,contact_email,program_interest")
+      .eq("id", id)
+      .maybeSingle();
+    if (data) {
+      const amount = `$${(amountCents / 100).toFixed(2)}`;
+      const program = data.program_interest ? ` for ${data.program_interest}` : "";
+      const message = `Good news! Allens Lane Art Center approved a ${amount} scholarship${program} for your household. The ${amount} has been added to your account as credit. When you register and check out, tick "Use my account credit" and it will be taken off what you pay.`;
+      await sendTransactionalEmail({
+        to: data.contact_email || (await applicantEmail(data.account_id)),
+        subject: "Your Allens Lane scholarship was approved",
+        html: `<p>${escapeEmailHtml(message)}</p>${staffNote ? `<p>${escapeEmailHtml(staffNote)}</p>` : ""}`,
+        text: `${message}${staffNote ? `\n\n${staffNote}` : ""}`,
+      });
+    }
     revalidatePath(back);
-    redirect(`${back}?message=Scholarship+approved+and+the+family+was+emailed.`);
+    revalidatePath("/admin/reports/scholarships");
+    redirect(
+      `${back}?message=Scholarship+approved.+The+credit+was+added+to+the+family%27s+account+and+they+were+emailed.`,
+    );
   }
 
   if (decision === "decline") {
@@ -194,7 +190,7 @@ export async function reviewScholarship(formData: FormData) {
       })
       .eq("id", id)
       .eq("status", "submitted")
-      .select("account_id")
+      .select("account_id,contact_email")
       .maybeSingle();
     if (error || !data)
       redirect(
@@ -203,7 +199,7 @@ export async function reviewScholarship(formData: FormData) {
     const message =
       "Thank you for applying for an Allens Lane scholarship. We are not able to offer an award at this time.";
     await sendTransactionalEmail({
-      to: await applicantEmail(data.account_id),
+      to: data.contact_email || (await applicantEmail(data.account_id)),
       subject: "An update on your Allens Lane scholarship application",
       html: `<p>${escapeEmailHtml(message)}</p>${staffNote ? `<p>${escapeEmailHtml(staffNote)}</p>` : ""}`,
       text: `${message}${staffNote ? `\n\n${staffNote}` : ""}`,
@@ -218,7 +214,8 @@ export async function reviewScholarship(formData: FormData) {
       .from("scholarships")
       .update({ valid_until: yesterday, updated_at: now })
       .eq("id", id)
-      .eq("status", "approved");
+      .eq("status", "approved")
+      .eq("award_type", "percent");
     if (error) redirect(`${back}?error=${encodeURIComponent(error.message)}`);
     revalidatePath(back);
     redirect(`${back}?message=Scholarship+ended.`);
