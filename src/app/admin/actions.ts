@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { escapeEmailHtml, sendTransactionalEmail } from "@/lib/email";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import type { Permission } from "@/lib/permissions";
+import { requireStaffPermission } from "@/lib/staff-access";
 
 function text(formData: FormData, name: string) {
   return String(formData.get(name) ?? "").trim();
@@ -21,33 +22,9 @@ function slugify(value: string) {
 
 type Category = { id: string; category_type: "program" | "medium" };
 
-async function requireStaff(next: string) {
-  const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const user = claimsData?.claims;
-  if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+async function requireStaff(next: string, permission: Permission | readonly Permission[]) {
+  const { supabase } = await requireStaffPermission(permission, next);
   return supabase;
-}
-
-async function requireAdministrator(next: string) {
-  const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const user = claimsData?.claims;
-  if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (role?.role !== "admin")
-    redirect("/admin?error=Administrator+access+is+required.");
-  return { supabase, userId: user.sub };
 }
 
 function moneyToCents(value: string) {
@@ -95,7 +72,7 @@ function instructorPayload(formData: FormData) {
 }
 
 export async function createInstructor(formData: FormData) {
-  const supabase = await requireStaff("/admin/instructors/new");
+  const supabase = await requireStaff("/admin/instructors/new", "catalog");
   const payload = instructorPayload(formData);
   if (!payload)
     redirect(
@@ -117,7 +94,7 @@ export async function createInstructor(formData: FormData) {
 export async function updateInstructor(formData: FormData) {
   const instructorId = text(formData, "instructorId");
   if (!instructorId) redirect("/admin/instructors");
-  const supabase = await requireStaff(`/admin/instructors/${instructorId}`);
+  const supabase = await requireStaff(`/admin/instructors/${instructorId}`, "catalog");
   const payload = instructorPayload(formData);
   if (!payload)
     redirect(
@@ -230,7 +207,7 @@ function campPayload(
 }
 
 export async function createCamp(formData: FormData) {
-  const supabase = await requireStaff("/admin/camp/new");
+  const supabase = await requireStaff("/admin/camp/new", "catalog");
   const payload = campPayload(formData);
   if (!payload)
     redirect(
@@ -251,7 +228,7 @@ export async function createCamp(formData: FormData) {
 export async function updateCamp(formData: FormData) {
   const itemId = text(formData, "itemId");
   if (!itemId) redirect("/admin/camp");
-  const supabase = await requireStaff(`/admin/camp/${itemId}`);
+  const supabase = await requireStaff(`/admin/camp/${itemId}`, "catalog");
   const { data: existing } = await supabase
     .from("catalog_items")
     .select("metadata")
@@ -332,7 +309,7 @@ function productPayload(
 }
 
 export async function createProduct(formData: FormData) {
-  const supabase = await requireStaff("/admin/products/new");
+  const supabase = await requireStaff("/admin/products/new", "products");
   const payload = productPayload(formData);
   if (!payload)
     redirect(
@@ -353,7 +330,7 @@ export async function createProduct(formData: FormData) {
 export async function updateProduct(formData: FormData) {
   const itemId = text(formData, "itemId");
   if (!itemId) redirect("/admin/products");
-  const supabase = await requireStaff(`/admin/products/${itemId}`);
+  const supabase = await requireStaff(`/admin/products/${itemId}`, "products");
   const { data: existing } = await supabase
     .from("catalog_items")
     .select("metadata")
@@ -459,7 +436,7 @@ function eventPayload(
 }
 
 export async function createEvent(formData: FormData) {
-  const supabase = await requireStaff("/admin/events/new");
+  const supabase = await requireStaff("/admin/events/new", "catalog");
   const payload = eventPayload(formData);
   if (!payload)
     redirect(
@@ -504,7 +481,7 @@ export async function createEvent(formData: FormData) {
 export async function updateEvent(formData: FormData) {
   const itemId = text(formData, "itemId");
   if (!itemId) redirect("/admin/events");
-  const supabase = await requireStaff(`/admin/events/${itemId}`);
+  const supabase = await requireStaff(`/admin/events/${itemId}`, "catalog");
   const { data: existing } = await supabase
     .from("catalog_items")
     .select("metadata")
@@ -568,7 +545,7 @@ export async function updateEvent(formData: FormData) {
 
 export async function checkInTicket(formData: FormData) {
   const ticketId = text(formData, "ticketId");
-  const supabase = await requireStaff("/admin/check-in");
+  const supabase = await requireStaff("/admin/check-in", "check_in");
   if (!ticketId) redirect("/admin/check-in");
   const { data: claims } = await supabase.auth.getClaims();
   const { error } = await supabase
@@ -590,7 +567,7 @@ export async function checkInTicketByCode(formData: FormData) {
   const ticketCode = text(formData, "ticketCode")
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "");
-  const supabase = await requireStaff("/admin/check-in");
+  const supabase = await requireStaff("/admin/check-in", "check_in");
   if (!ticketCode) redirect("/admin/check-in?error=Enter+a+ticket+code.");
   const { data: ticket, error: lookupError } = await supabase
     .from("tickets")
@@ -625,8 +602,7 @@ export async function toggleRegistrationAttendance(formData: FormData) {
   const attendedOn = text(formData, "attendedOn");
   const present = text(formData, "present") === "true";
   const supabase = await requireStaff(
-    `/admin/attendance?offeringId=${encodeURIComponent(offeringId)}&date=${encodeURIComponent(attendedOn)}`,
-  );
+    `/admin/attendance?offeringId=${encodeURIComponent(offeringId)}&date=${encodeURIComponent(attendedOn)}`, "attendance");
   if (!registrationId || !offeringId || !/^\d{4}-\d{2}-\d{2}$/.test(attendedOn))
     redirect("/admin/attendance?error=Choose+an+offering+and+attendance+date.");
   const { data: claims } = await supabase.auth.getClaims();
@@ -655,7 +631,7 @@ export async function toggleRegistrationAttendance(formData: FormData) {
 }
 
 async function replaceClassCategories(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: Awaited<ReturnType<typeof requireStaff>>,
   itemId: string,
   formData: FormData,
 ) {
@@ -699,7 +675,7 @@ async function replaceClassCategories(
 }
 
 export async function createClass(formData: FormData) {
-  const supabase = await requireStaff("/admin/classes/new");
+  const supabase = await requireStaff("/admin/classes/new", "catalog");
   const payload = classPayload(formData);
   if (!payload)
     redirect(
@@ -735,7 +711,7 @@ export async function createClass(formData: FormData) {
 export async function updateClass(formData: FormData) {
   const itemId = text(formData, "itemId");
   if (!itemId) redirect("/admin/classes");
-  const supabase = await requireStaff(`/admin/classes/${itemId}`);
+  const supabase = await requireStaff(`/admin/classes/${itemId}`, "catalog");
   const { data: existing } = await supabase
     .from("catalog_items")
     .select("id,metadata")
@@ -776,7 +752,7 @@ export async function updateClass(formData: FormData) {
 export async function createDonationFund(formData: FormData) {
   const name = text(formData, "name");
   if (!name) redirect("/admin/funds/new?error=Please+enter+a+fund+name.");
-  const supabase = await createClient();
+  const supabase = await requireStaff("/admin/funds/new", "donations");
   const { error } = await supabase.from("donation_funds").insert({
     name,
     slug: `${slugify(name)}-${Date.now().toString(36)}`,
@@ -805,7 +781,10 @@ export async function createCatalogItem(formData: FormData) {
   }
 
   const slug = `${slugify(title)}-${Date.now().toString(36)}`;
-  const supabase = await createClient();
+  const supabase = await requireStaff(
+    "/admin/catalog/new",
+    itemType === "product" ? "products" : "catalog",
+  );
   const { error } = await supabase.from("catalog_items").insert({
     title,
     slug,
@@ -837,7 +816,7 @@ export async function updateWaitlistEntry(formData: FormData) {
     !["waiting", "offered", "enrolled", "withdrawn"].includes(status)
   )
     redirect("/admin/waitlist?error=Choose+a+valid+waitlist+status.");
-  const supabase = await requireStaff("/admin/waitlist");
+  const supabase = await requireStaff("/admin/waitlist", "waitlist");
   const { data: existingEntry } = await supabase
     .from("waitlist_entries")
     .select("account_id,status,catalog_items(title)")
@@ -888,7 +867,7 @@ export async function sendProgramEmail(formData: FormData) {
   if (!catalogItemId || !subject || !message || subject.length > 160 || message.length > 5000)
     redirect("/admin/communications?error=Choose+an+offering+and+enter+a+subject+and+message.");
 
-  const supabase = await requireStaff("/admin/communications");
+  const supabase = await requireStaff("/admin/communications", "communications");
   const { data: claims } = await supabase.auth.getClaims();
   const { data: offering } = await supabase
     .from("catalog_items")
@@ -955,45 +934,4 @@ export async function sendProgramEmail(formData: FormData) {
   redirect(
     `/admin/communications?message=${encodeURIComponent(`Email accepted for delivery to ${recipientCount} household${recipientCount === 1 ? "" : "s"}.`)}`,
   );
-}
-
-export async function assignStaffRole(formData: FormData) {
-  const email = text(formData, "email").toLowerCase();
-  const role = text(formData, "role");
-  if (!email || !["admin", "staff"].includes(role))
-    redirect("/admin/staff?error=Enter+an+email+and+valid+role.");
-  const { userId: actorId } = await requireAdministrator("/admin/staff");
-  const admin = createAdminClient(actorId);
-  const { data: userList, error: userError } = await admin.auth.admin.listUsers({
-    page: 1,
-    perPage: 1000,
-  });
-  const user = userList?.users.find(
-    (candidate) => candidate.email?.trim().toLowerCase() === email,
-  );
-  if (userError || !user)
-    redirect("/admin/staff?error=That+email+does+not+belong+to+an+existing+account.");
-  const { error } = await admin
-    .from("staff_roles")
-    .upsert({ user_id: user.id, role });
-  if (error) redirect(`/admin/staff?error=${encodeURIComponent(error.message)}`);
-  revalidatePath("/admin");
-  revalidatePath("/admin/staff");
-  redirect("/admin/staff?message=Staff+access+saved");
-}
-
-export async function revokeStaffRole(formData: FormData) {
-  const userId = text(formData, "userId");
-  if (!userId) redirect("/admin/staff?error=Staff+account+not+found.");
-  const { userId: currentUserId } = await requireAdministrator("/admin/staff");
-  if (userId === currentUserId)
-    redirect("/admin/staff?error=You+cannot+remove+your+own+administrator+access.");
-  const { error } = await createAdminClient(currentUserId)
-    .from("staff_roles")
-    .delete()
-    .eq("user_id", userId);
-  if (error) redirect(`/admin/staff?error=${encodeURIComponent(error.message)}`);
-  revalidatePath("/admin");
-  revalidatePath("/admin/staff");
-  redirect("/admin/staff?message=Staff+access+removed");
 }

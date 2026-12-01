@@ -28,7 +28,7 @@ export default async function MailerContactPage({
 }) {
   const { contactId } = await params;
   const { message, error } = await searchParams;
-  const { supabase, isAdmin } = await mailerPage(`/admin/mailer/contacts/${contactId}`);
+  const { supabase, canManageSettings } = await mailerPage(`/admin/mailer/contacts/${contactId}`);
   const [{ data: contact }, { data: messages }, { data: settings }] = await Promise.all([
     supabase
       .from("mailer_contacts")
@@ -90,7 +90,7 @@ export default async function MailerContactPage({
               <button className="button">Resubscribe</button>
             </form>
           ) : null}
-          {isAdmin && !contact.account_id ? (
+          {canManageSettings && !contact.account_id ? (
             <form action={deleteContact}>
               <input name="contactId" type="hidden" value={contact.id} />
               <button className="button order-refund">Delete contact and history</button>

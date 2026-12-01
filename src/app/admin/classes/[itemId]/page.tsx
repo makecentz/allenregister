@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { AdminClassForm } from "@/components/admin-class-form";
 import { updateClass } from "@/app/admin/actions";
 import { createClient } from "@/lib/supabase/server";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -13,8 +14,7 @@ export default async function EditClassPage({ params, searchParams }: { params: 
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   if (!user) redirect(`/login?next=/admin/classes/${itemId}`);
-  const { data: role } = await supabase.from("staff_roles").select("role").eq("user_id", user.sub).maybeSingle();
-  if (!role) redirect("/admin");
+  await requirePagePermission(supabase, user.sub, "catalog");
   const [{ data: item }, { data: categories }, { data: links }] = await Promise.all([
     supabase.from("catalog_items").select("id,title,status,short_description,description,audience,starts_on,ends_on,location,capacity,price_cents,metadata").eq("id", itemId).eq("item_type", "class").maybeSingle(),
     supabase.from("catalog_categories").select("id,name,category_type").eq("is_active", true).order("sort_order"),

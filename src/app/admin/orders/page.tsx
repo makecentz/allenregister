@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { restockOrder } from "@/app/admin/inventory/actions";
+import { can } from "@/lib/permissions";
+import { requirePagePermission } from "@/lib/staff-access";
 import {
   refundCommerceOrder,
   updateOrderFulfillment,
@@ -33,12 +35,7 @@ export default async function AdminOrdersPage({
   const { data: claims } = await supabase.auth.getClaims();
   const user = claims?.claims;
   if (!user) redirect("/login?next=/admin/orders");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  const access = await requirePagePermission(supabase, user.sub, "orders");
   const { data: orders } = await supabase
     .from("orders")
     .select(
@@ -175,7 +172,7 @@ export default async function AdminOrdersPage({
                 ) : (
                   <span>{order.fulfillment_status.replaceAll("_", " ")}</span>
                 )}
-                {order.status === "paid" ? (
+                {can(access, "refunds") && order.status === "paid" ? (
                   <form action={refundCommerceOrder}>
                     <input name="orderId" type="hidden" value={order.id} />
                     {order.order_items?.some((item) => item.item_type === "product") ? (
@@ -189,7 +186,8 @@ export default async function AdminOrdersPage({
                     </button>
                   </form>
                 ) : null}
-                {["refunded", "refund_pending"].includes(order.status) &&
+                {can(access, ["refunds", "inventory_adjust"]) &&
+                ["refunded", "refund_pending"].includes(order.status) &&
                 !order.inventory_restocked_at &&
                 order.order_items?.some((item) => item.item_type === "product") ? (
                   <form action={restockOrder}>

@@ -165,14 +165,15 @@ export default async function AccountPage({
             <p className="eyebrow">Staff access</p>
             <h2>Manage Allens Lane</h2>
             <p>
-              You are signed in as an {staffRole.role}. Create offerings, manage
-              donation funds, and review registration reports.
+              {staffRole.role === "super_admin"
+                ? "You are the super user. You can use every part of the staff portal and choose what other admins can do."
+                : "You are an admin. The staff dashboard shows the parts of the portal you have permission to use."}
             </p>
             <div>
               <Link className="button button-primary" href="/admin">
                 Open staff dashboard
               </Link>
-              <Link href="/admin/reports">View reports</Link>
+              {staffRole.role === "super_admin" ? <Link href="/admin/staff">Admins &amp; permissions</Link> : null}
             </div>
           </section>
         ) : null}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { receiveShipment } from "@/app/admin/inventory/actions";
 import { createClient } from "@/lib/supabase/server";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -14,12 +15,7 @@ export default async function ReceiveShipmentPage({
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) redirect("/login?next=/admin/inventory/receive");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  await requirePagePermission(supabase, claims.claims.sub, "inventory_receive");
 
   const { data: products } = await supabase
     .from("catalog_items")

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cancelPaymentPlan } from "@/app/admin/discount-actions";
 import { createClient } from "@/lib/supabase/server";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -20,12 +21,7 @@ export default async function PaymentPlansPage({
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) redirect("/login?next=/admin/payment-plans");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  await requirePagePermission(supabase, claims.claims.sub, "payment_plans");
   const { data: plans } = await supabase
     .from("payment_plans")
     .select(
@@ -44,7 +40,6 @@ export default async function PaymentPlansPage({
     0,
   );
   const pastDue = rows.filter((row) => row.status === "past_due").length;
-  const isAdmin = role.role === "admin";
 
   return (
     <main className="admin-page">
@@ -111,7 +106,7 @@ export default async function PaymentPlansPage({
                     className={`status-dot ${plan.status === "active" || plan.status === "completed" ? "published" : "draft"}`}
                   />
                   {plan.status.replace("_", " ")}
-                  {isAdmin && ["active", "past_due"].includes(plan.status) ? (
+                  {["active", "past_due"].includes(plan.status) ? (
                     <form action={cancelPaymentPlan}>
                       <input name="paymentPlanId" type="hidden" value={plan.id} />
                       <button className="admin-home">Stop future payments</button>

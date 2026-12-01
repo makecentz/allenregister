@@ -4,6 +4,7 @@ import { adjustAccountCredit, convertRegistrationToCredit } from "@/app/admin/ac
 import { CREDIT_KIND_LABELS, accountCreditSummary } from "@/lib/account-credit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -19,12 +20,7 @@ export default async function AccountCreditPage({
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) redirect("/login?next=/admin/account-credit");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  await requirePagePermission(supabase, claims.claims.sub, "account_credit");
 
   const search = (q ?? "").trim();
   const [{ data: matches }, { data: ledger }] = await Promise.all([

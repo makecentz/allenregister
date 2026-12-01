@@ -9,7 +9,7 @@ import { renderEmail } from "@/lib/mailer/render";
 import { sendResendEmail } from "@/lib/mailer/resend";
 import { easternLocalToIso } from "@/lib/mailer/time";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { requireStaffPermission } from "@/lib/staff-access";
 
 const BASE = "/admin/mailer";
 
@@ -22,19 +22,14 @@ function to(path: string, kind: "message" | "error", value: string): never {
   redirect(`${path}${separator}${kind}=${encodeURIComponent(value)}`);
 }
 
-async function requireStaff(next: string, adminOnly = false) {
-  const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const user = claimsData?.claims;
-  if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role || (adminOnly && role.role !== "admin"))
-    redirect("/admin?error=You+do+not+have+access+to+that+page.");
-  return { supabase, userId: user.sub as string, email: (user.email as string | undefined) ?? null };
+/** Mailer actions need the Mailer permission; settings and permanent
+ *  deletes need the Mailer settings permission. */
+async function requireStaff(next: string, settings = false) {
+  const { supabase, userId, email } = await requireStaffPermission(
+    settings ? "mailer_settings" : "mailer",
+    next,
+  );
+  return { supabase, userId, email };
 }
 
 function cleanTags(value: string) {
@@ -419,7 +414,7 @@ export async function updateCampaign(formData: FormData) {
   to(back, "message", "Campaign saved.");
 }
 
-async function readyToSend(supabase: Awaited<ReturnType<typeof createClient>>, id: string, back: string) {
+async function readyToSend(supabase: Awaited<ReturnType<typeof requireStaff>>["supabase"], id: string, back: string) {
   const { data: campaign } = await supabase
     .from("mailer_campaigns")
     .select("id,subject,html,audience,topic,status")

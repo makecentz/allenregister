@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { escapeEmailHtml, sendTransactionalEmail } from "@/lib/email";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import type { Permission } from "@/lib/permissions";
+import { requireStaffPermission } from "@/lib/staff-access";
 
 const PROMO_ITEM_TYPES = ["class", "camp", "product", "membership"] as const;
 
@@ -31,24 +32,14 @@ function easternDateTime(value: string) {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
-async function requireRole(next: string, adminOnly: boolean) {
-  const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const user = claimsData?.claims;
-  if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role || (adminOnly && role.role !== "admin"))
-    redirect("/admin?error=You+do+not+have+access+to+that+page.");
-  return { supabase, userId: user.sub };
+async function requireRole(next: string, permission: Permission) {
+  const { supabase, userId } = await requireStaffPermission(permission, next);
+  return { supabase, userId };
 }
 
 export async function createPromoCode(formData: FormData) {
   const back = "/admin/promo-codes";
-  const { supabase, userId } = await requireRole(back, false);
+  const { supabase, userId } = await requireRole(back, "discounts");
   const code = text(formData, "code").toUpperCase();
   const discountType = text(formData, "discountType");
   const appliesTo = formData
@@ -120,7 +111,7 @@ export async function createPromoCode(formData: FormData) {
 
 export async function setPromoCodeActive(formData: FormData) {
   const back = "/admin/promo-codes";
-  const { supabase } = await requireRole(back, false);
+  const { supabase } = await requireRole(back, "discounts");
   const id = text(formData, "promoCodeId");
   const active = text(formData, "active") === "true";
   const { error } = await supabase
@@ -139,7 +130,7 @@ async function applicantEmail(accountId: string) {
 
 export async function reviewScholarship(formData: FormData) {
   const back = "/admin/scholarships";
-  const { supabase, userId } = await requireRole(back, true);
+  const { supabase, userId } = await requireRole(back, "scholarships");
   const id = text(formData, "scholarshipId");
   const decision = text(formData, "decision");
   const staffNote = text(formData, "staffNote").slice(0, 1000) || null;
@@ -238,7 +229,7 @@ export async function reviewScholarship(formData: FormData) {
 
 export async function cancelPaymentPlan(formData: FormData) {
   const back = "/admin/payment-plans";
-  const { userId } = await requireRole(back, true);
+  const { userId } = await requireRole(back, "payment_plans");
   const id = text(formData, "paymentPlanId");
   const admin = createAdminClient(userId);
   const { data: plan } = await admin

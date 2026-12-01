@@ -6,24 +6,16 @@ import { redirect } from "next/navigation";
 import { sendTicketCodesEmail } from "@/lib/box-office";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import type { Permission } from "@/lib/permissions";
+import { requireStaffPermission } from "@/lib/staff-access";
 
 function text(formData: FormData, name: string) {
   return String(formData.get(name) ?? "").trim();
 }
 
-async function requireStaff(next: string) {
-  const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const user = claimsData?.claims;
-  if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin?error=You+do+not+have+access+to+that+page.");
-  return { supabase, userId: user.sub };
+async function requireStaff(next: string, permission: Permission) {
+  const { supabase, userId } = await requireStaffPermission(permission, next);
+  return { supabase, userId };
 }
 
 function errorUrl(path: string, message: string) {
@@ -34,7 +26,7 @@ function errorUrl(path: string, message: string) {
 export async function sellBoxOfficeTickets(formData: FormData) {
   const sessionId = text(formData, "sessionId");
   const back = `/admin/box-office?session=${encodeURIComponent(sessionId)}`;
-  const { supabase, userId } = await requireStaff(back);
+  const { supabase, userId } = await requireStaff(back, "box_office");
   const paymentMethod = text(formData, "paymentMethod");
   const items = formData
     .getAll("ticketTypeId")
@@ -146,7 +138,7 @@ export async function sellBoxOfficeTickets(formData: FormData) {
 export async function cancelPendingBoxOfficeOrder(formData: FormData) {
   const orderId = text(formData, "orderId");
   const back = `/admin/ticket-orders/${orderId}`;
-  const { userId } = await requireStaff(back);
+  const { userId } = await requireStaff(back, "box_office");
   const { data, error } = await createAdminClient(userId)
     .from("ticket_orders")
     .update({ status: "cancelled", updated_at: new Date().toISOString() })
@@ -164,7 +156,7 @@ export async function cancelPendingBoxOfficeOrder(formData: FormData) {
 export async function voidBoxOfficeOrder(formData: FormData) {
   const orderId = text(formData, "orderId");
   const back = `/admin/ticket-orders/${orderId}`;
-  const { supabase } = await requireStaff(back);
+  const { supabase } = await requireStaff(back, "box_office");
   const { data, error } = await supabase.rpc("void_box_office_order", {
     p_order_id: orderId,
     p_note: text(formData, "note"),
@@ -187,7 +179,7 @@ export async function voidBoxOfficeOrder(formData: FormData) {
 export async function exchangeTickets(formData: FormData) {
   const orderId = text(formData, "orderId");
   const back = `/admin/ticket-orders/${orderId}`;
-  const { supabase, userId } = await requireStaff(back);
+  const { supabase, userId } = await requireStaff(back, "ticket_exchanges");
   const ticketIds = formData.getAll("ticketId").map(String).filter(Boolean);
   const newTicketTypeId = text(formData, "newTicketTypeId");
   if (!ticketIds.length)
