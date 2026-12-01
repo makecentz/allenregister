@@ -1,0 +1,85 @@
+.camper-roster-filters {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.camper-roster-filters select {
+  background: #fff;
+  border: 1px solid #a99f96;
+  font: inherit;
+  padding: 0.7rem;
+}
+.camper-week {
+  margin-top: 2rem;
+}
+.camper-week h2 {
+  display: grid;
+  font-size: 1.8rem;
+  gap: 0.2rem;
+}
+.camper-week h2 span {
+  color: #625951;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+.camper-table {
+  border-top: 2px solid var(--foreground);
+  margin-top: 0.75rem;
+}
+.camper-row {
+  border-bottom: 1px solid #ded6cf;
+  border-left: 4px solid transparent;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr 1.4fr 1.4fr 1.1fr;
+  padding: 0.85rem 0.75rem;
+}
+.camper-row.is-flagged {
+  border-left-color: var(--red);
+}
+.camper-head {
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.camper-row > div {
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+}
+.camper-row p {
+  font-size: 0.9rem;
+  line-height: 1.4;
+  margin: 0;
+}
+.camper-row small {
+  color: #625951;
+}
+.camper-row a {
+  color: var(--purple);
+  font-weight: 700;
+}
+.camper-missing {
+  color: var(--red);
+  font-weight: 800;
+}
+@media (max-width: 860px) {
+  .camper-row {
+    grid-template-columns: 1fr;
+  }
+  .camper-head {
+    display: none;
+  }
+}
+@media print {
+  .camper-roster-filters,
+  .admin-header > div:last-child {
+    display: none;
+  }
+  .camper-week {
+    break-inside: avoid-page;
+  }
+}
