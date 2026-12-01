@@ -13,6 +13,8 @@
 -- before. Credit awards have no award_percent and no valid_until, so the
 -- percentage discount at checkout never picks them up.
 --
+-- Safe to run again if an earlier run stopped part way.
+--
 -- Run after 20261201230000_event_flyers_and_ticket_resend.sql (and the
 -- staff permissions migration, 20261201180000).
 
@@ -68,6 +70,8 @@ begin
 end;
 $$;
 
+alter table public.scholarships
+  drop constraint if exists scholarships_award_check;
 alter table public.scholarships
   add constraint scholarships_award_check
   check (
@@ -129,8 +133,12 @@ end;
 $$;
 
 alter table public.account_credit_entries
+  drop constraint if exists account_credit_entries_kind_check;
+alter table public.account_credit_entries
   add constraint account_credit_entries_kind_check
   check (kind in ('unused_class', 'staff_adjustment', 'checkout', 'scholarship'));
+alter table public.account_credit_entries
+  drop constraint if exists account_credit_entries_scholarship_check;
 alter table public.account_credit_entries
   add constraint account_credit_entries_scholarship_check
   check ((kind = 'scholarship') = (scholarship_id is not null));
