@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { restockOrder } from "@/app/admin/inventory/actions";
 import {
   refundCommerceOrder,
   updateOrderFulfillment,
@@ -17,6 +18,7 @@ type CommerceOrder = {
   tracking_number: string | null;
   subtotal_cents: number;
   created_at: string;
+  inventory_restocked_at: string | null;
   order_items:
     { title?: string; quantity?: number; item_type?: string }[] | null;
 };
@@ -40,7 +42,7 @@ export default async function AdminOrdersPage({
   const { data: orders } = await supabase
     .from("orders")
     .select(
-      "id,account_id,status,fulfillment_status,fulfillment_note,tracking_number,subtotal_cents,created_at,order_items(title,quantity,item_type)",
+      "id,account_id,status,fulfillment_status,fulfillment_note,tracking_number,subtotal_cents,created_at,inventory_restocked_at,order_items(title,quantity,item_type)",
     )
     .order("created_at", { ascending: false })
     .limit(200);
@@ -70,7 +72,7 @@ export default async function AdminOrdersPage({
           <h1>Commerce orders</h1>
         </div>
         <div>
-          <Link className="admin-home" href="/admin/products">
+          <Link className="admin-home" href="/admin/inventory">
             Shop inventory
           </Link>
           <Link
@@ -176,10 +178,27 @@ export default async function AdminOrdersPage({
                 {order.status === "paid" ? (
                   <form action={refundCommerceOrder}>
                     <input name="orderId" type="hidden" value={order.id} />
+                    {order.order_items?.some((item) => item.item_type === "product") ? (
+                      <label className="order-restock">
+                        <input defaultChecked name="restock" type="checkbox" value="yes" />
+                        Return items to shop stock
+                      </label>
+                    ) : null}
                     <button className="button order-refund">
                       Refund order
                     </button>
                   </form>
+                ) : null}
+                {["refunded", "refund_pending"].includes(order.status) &&
+                !order.inventory_restocked_at &&
+                order.order_items?.some((item) => item.item_type === "product") ? (
+                  <form action={restockOrder}>
+                    <input name="orderId" type="hidden" value={order.id} />
+                    <button className="button">Return items to stock</button>
+                  </form>
+                ) : null}
+                {order.inventory_restocked_at ? (
+                  <small className="admin-row-note">Items returned to stock</small>
                 ) : null}
               </span>
             </div>

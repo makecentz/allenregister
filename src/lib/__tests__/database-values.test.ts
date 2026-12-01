@@ -7,6 +7,7 @@ import {
   EXCHANGE_SETTLEMENTS,
   PAYMENT_METHOD_LABELS,
 } from "@/lib/box-office";
+import { MOVEMENT_REASON_LABELS } from "@/lib/inventory";
 import { INCOME_RANGES } from "@/lib/scholarships";
 
 // The screens offer fixed lists of choices that the database also checks.
@@ -39,6 +40,11 @@ describe("choices offered on screen match the database", () => {
   it("scholarship income ranges", () => {
     const allowed = checkList("income_range");
     expect(INCOME_RANGES.map((range) => range.value).sort()).toEqual([...allowed].sort());
+  });
+
+  it("stock history reasons", () => {
+    const allowed = checkList("reason");
+    expect(Object.keys(MOVEMENT_REASON_LABELS).sort()).toEqual([...allowed].sort());
   });
 
   it("every audited table has a name in the audit log screen", () => {
