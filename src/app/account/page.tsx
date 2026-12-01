@@ -10,6 +10,7 @@ import {
   saveParticipant,
   saveProfile,
   withdrawScholarship,
+  emailMyTickets,
 } from "@/app/account/actions";
 import {
   AccountCreditField,
@@ -402,9 +403,15 @@ export default async function AccountPage({
             <p>You are not currently waiting for a class or camp space.</p>
           )}
         </section>
-        <section className="account-purchases">
+        <section className="account-purchases" id="tickets">
           <p className="eyebrow">Event tickets</p>
           <h2>Your ticket wallet</h2>
+          {tickets?.length ? (
+            <form action={emailMyTickets} className="wallet-resend">
+              <p>Need your tickets in your inbox? We&apos;ll email every upcoming ticket to the address on your account.</p>
+              <button className="button">Email my tickets</button>
+            </form>
+          ) : null}
           {tickets?.length ? (
             <div className="registration-list">
               {tickets.map((ticket) => {
