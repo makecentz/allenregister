@@ -104,10 +104,6 @@ export default async function CampPage({
         </section>
         <section className="camp-overview">
           <div>
-            <strong>Summer 2026</strong>
-            <span>June 15 – August 7</span>
-          </div>
-          <div>
             <strong>Camp day</strong>
             <span>9:30 AM – 3:30 PM</span>
           </div>
