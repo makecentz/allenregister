@@ -11,14 +11,5 @@ values
   ('product', 'published', 'clay-308-112-266-182', 'Clay: 308, 112, 266, 182', 'Studio clay bodies 308, 112, 266 and 182. Pick up at Allens Lane.', 'Supplies', 3000, 32, null, 20, false,
     '{"sku": "308, 112, 266, 182", "material": "Clay bodies 308, 112, 266, 182", "fulfillment": "pickup", "taxable": true, "source_provider": "artcentercanvas", "source_item_id": "240"}', now()),
   ('product', 'published', 'porcelain-213', 'Porcelain 213', 'Porcelain 213 clay. Pick up at Allens Lane.', 'Supplies', 3500, 23, null, 30, false,
-    '{"sku": "Porcelain 213", "material": "Porcelain", "fulfillment": "pickup", "taxable": true, "source_provider": "artcentercanvas", "source_item_id": "242"}', now()),
-  ('product', 'published', 'green-allens-lane-sweatshirt-sleeve-logo', 'Green Allens Lane Sweatshirt (Sleeve Logo)', 'Green crewneck sweatshirt with the Allens Lane Art Center logo on the sleeve.', 'Merchandise', 5000, 20,
-    'https://alnimages.artcentercanvas.com/library/ALAC-sweatshirtsv_1.png', 40, false,
-    '{"sku": "ALAC-sweatshirtsv", "material": "Green crewneck, logo on sleeve", "fulfillment": "pickup", "taxable": true, "source_provider": "artcentercanvas", "source_item_id": "287"}', now()),
-  ('product', 'published', 'green-allens-lane-sweatshirt-front-logo', 'Green Allens Lane Sweatshirt (Front Logo)', 'Green crewneck sweatshirt with the Allens Lane Art Center logo on the front.', 'Merchandise', 5000, 20,
-    'https://alnimages.artcentercanvas.com/library/ALAC-sweatshirtfv_1.png', 50, false,
-    '{"sku": "ALAC-sweatshirtfv", "material": "Green crewneck, logo on front", "fulfillment": "pickup", "taxable": true, "source_provider": "artcentercanvas", "source_item_id": "288"}', now()),
-  ('product', 'published', 'allens-lane-tote-bag', 'Allens Lane Tote Bag', 'Allens Lane Art Center tote bag.', 'Merchandise', 1000, 20,
-    'https://alnimages.artcentercanvas.com/library/ALAC-tote%20bag_1.png', 60, false,
-    '{"sku": "ALAC-tote bag", "fulfillment": "pickup", "taxable": true, "source_provider": "artcentercanvas", "source_item_id": "289"}', now())
+    '{"sku": "Porcelain 213", "material": "Porcelain", "fulfillment": "pickup", "taxable": true, "source_provider": "artcentercanvas", "source_item_id": "242"}', now())
 on conflict (slug) do nothing;

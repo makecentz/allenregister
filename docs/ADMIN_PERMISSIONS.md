@@ -18,7 +18,8 @@ access" and "Admin permissions"), including who made it.
    `supabase/migrations/20261201180000_create_staff_permissions.sql`
    (after `20261201160000_create_shop_inventory.sql` and, if you ran it,
    `20261201170000_remove_merch_products.sql`; the order between those two
-   does not matter).
+   does not matter, and it can also run after
+   `20261201190000_create_camp_registration_form.sql`).
 
    Existing accounts keep what they could do before: every old
    "administrator" becomes a super user, and every old "staff" account becomes
@@ -107,5 +108,5 @@ stock count.
   `src/lib/staff-access.ts`. The list lives in `src/lib/permissions.ts` and
   must match `public.staff_permission_types` (a unit test checks).
 
-Tests: `supabase/tests/08_staff_permissions.sql` and
+Tests: `supabase/tests/09_staff_permissions.sql` and
 `src/lib/__tests__/permissions.test.ts`.
