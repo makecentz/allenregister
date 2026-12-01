@@ -1,0 +1,235 @@
+.catalog-intro > .button {
+  margin-top: 1.25rem;
+}
+.camp-week-list {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  margin: 1.5rem 0 0;
+}
+.camp-week-list a {
+  background: var(--cream);
+  border-top: 4px solid var(--purple);
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem;
+}
+.camp-week-list a:hover strong {
+  text-decoration: underline;
+}
+.camp-week-list span {
+  color: #625951;
+  font-size: 0.9rem;
+}
+.camp-register {
+  display: grid;
+  gap: clamp(1.5rem, 5vw, 4rem);
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr);
+  margin-top: clamp(2.5rem, 6vw, 5rem);
+  scroll-margin-top: 1.5rem;
+}
+.camp-register-intro {
+  align-self: start;
+  background: var(--purple);
+  color: #fff;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  position: sticky;
+  top: 1.5rem;
+}
+.camp-register-intro h2 {
+  font-size: clamp(2.2rem, 4vw, 3.4rem);
+}
+.camp-register-intro p:not(.eyebrow) {
+  line-height: 1.5;
+}
+.camp-signin,
+.camp-form {
+  background: var(--cream);
+  padding: clamp(1.25rem, 4vw, 3rem);
+}
+.camp-signin div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.camp-form {
+  gap: 2rem;
+  margin: 0;
+}
+.camp-form fieldset {
+  border: 0;
+  border-top: 2px solid var(--foreground);
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  min-width: 0;
+  padding: 1.25rem 0 0;
+}
+.camp-form legend {
+  align-items: center;
+  display: flex;
+  font-size: 1.4rem;
+  font-weight: 900;
+  gap: 0.6rem;
+  padding: 0 0.5rem 0 0;
+}
+.camp-step {
+  align-items: center;
+  background: var(--red);
+  border-radius: 50%;
+  color: #fff;
+  display: inline-flex;
+  font-size: 0.9rem;
+  height: 1.8rem;
+  justify-content: center;
+  width: 1.8rem;
+}
+.camp-form label span {
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+.camp-form select,
+.camp-form textarea {
+  background: #fff;
+  border: 1px solid #a99f96;
+  font: inherit;
+  padding: 0.8rem;
+}
+.camp-form textarea {
+  resize: vertical;
+}
+.camp-form .small-note {
+  margin: 0;
+}
+.camp-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+.camp-weeks {
+  display: grid;
+  gap: 0.6rem;
+}
+.camp-week {
+  background: #fff;
+  border: 1px solid #d9cec5;
+  border-left: 4px solid #d9cec5;
+}
+.camp-week.is-selected {
+  border-left-color: var(--red);
+}
+.camp-week-main {
+  align-items: center;
+  cursor: pointer;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: auto 1fr auto;
+  padding: 0.9rem 1rem;
+}
+.camp-week-main input {
+  height: 1.2rem;
+  width: 1.2rem;
+}
+.camp-week-main span {
+  display: grid;
+  gap: 0.2rem;
+}
+.camp-week-main small {
+  color: #625951;
+  font-weight: 400;
+}
+.camp-week-extra {
+  border-top: 1px dashed #d9cec5;
+  display: flex;
+  font-size: 0.9rem;
+  margin: 0;
+  padding: 0.6rem 1rem 0.6rem 3rem;
+}
+a.camp-week-extra {
+  color: var(--purple);
+  font-weight: 800;
+}
+.camp-form-footer {
+  border-top: 2px solid var(--foreground);
+  display: grid;
+  gap: 1rem;
+  padding-top: 1.25rem;
+}
+.camp-form-footer .check-label {
+  margin: 0;
+}
+.camp-form-footer .check-label span {
+  font-size: 0.95rem;
+}
+.camp-form-footer a {
+  color: var(--purple);
+  font-weight: 800;
+  text-decoration: underline;
+}
+.camp-total {
+  align-items: baseline;
+  display: flex;
+  justify-content: space-between;
+}
+.camp-total strong {
+  font-size: 2rem;
+}
+.camp-form-footer .button {
+  justify-self: start;
+}
+.camp-form-footer .button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.camp-checkout {
+  margin: 0 auto;
+  max-width: 900px;
+  padding: clamp(2rem, 6vw, 5rem) 1.25rem;
+}
+.camp-checkout h1 {
+  font-size: clamp(2.6rem, 6vw, 4.5rem);
+}
+.camp-checkout-list {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.camp-checkout-list article {
+  background: var(--cream);
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+.camp-checkout-list h2 {
+  font-size: 1.6rem;
+}
+.camp-checkout-list form {
+  margin: 0;
+}
+.camp-checkout-list strong {
+  display: block;
+  font-size: 1.6rem;
+  margin-top: 0.5rem;
+}
+.camp-checkout-empty,
+.camp-checkout-confirmed {
+  background: var(--cream);
+  margin-top: 1.5rem;
+  padding: 1.5rem;
+}
+.camp-checkout-confirmed ul {
+  line-height: 1.7;
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}
+@media (max-width: 860px) {
+  .camp-register,
+  .camp-checkout-list article {
+    grid-template-columns: 1fr;
+  }
+  .camp-register-intro {
+    position: static;
+  }
+}
