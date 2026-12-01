@@ -33,6 +33,10 @@ export default async function RegisterPage({
     .in("item_type", ["class", "camp"])
     .maybeSingle();
   if (!item) notFound();
+  // Camp registration collects health and pickup details, so it always goes
+  // through the camp form (waitlist offers still use this page).
+  if (item.item_type === "camp" && !waitlistEntry)
+    redirect(`/camp?week=${item.id}#register`);
   const { data: claimsData } = await supabase.auth.getClaims();
   if (!claimsData?.claims) redirect(`/signup?next=/register/${itemId}`);
   const [{ data: participants }, { data: profile }] = await Promise.all([

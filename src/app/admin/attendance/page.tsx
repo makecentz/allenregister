@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { toggleRegistrationAttendance } from "@/app/admin/actions";
 import { createClient } from "@/lib/supabase/server";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -27,12 +28,7 @@ export default async function AttendancePage({
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   if (!user) redirect("/login?next=/admin/attendance");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  await requirePagePermission(supabase, user.sub, "attendance");
   const { data: offerings } = await supabase
     .from("catalog_items")
     .select("id,title,item_type,starts_on")

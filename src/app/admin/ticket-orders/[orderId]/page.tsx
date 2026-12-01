@@ -18,6 +18,9 @@ import {
   money,
 } from "@/lib/box-office";
 import { createClient } from "@/lib/supabase/server";
+import { can } from "@/lib/permissions";
+import { requirePagePermission } from "@/lib/staff-access";
+import { formatEventWhen } from "@/lib/event-times";
 
 export const instant = false;
 
@@ -37,6 +40,8 @@ type OrderDetail = {
   created_at: string;
   catalog_sessions: {
     starts_at?: string;
+    doors_open_at?: string | null;
+    ends_at?: string | null;
     location?: string | null;
     catalog_items?: { title?: string; location?: string | null } | null;
   } | null;
@@ -82,17 +87,17 @@ export default async function TicketOrderDetailPage({
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) redirect(`/login?next=/admin/ticket-orders/${orderId}`);
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  const access = await requirePagePermission(supabase, claims.claims.sub, [
+    "orders",
+    "box_office",
+    "ticket_exchanges",
+    "refunds",
+  ]);
 
   const { data: orderData } = await supabase
     .from("ticket_orders")
     .select(
-      "id,account_id,status,total_cents,sales_channel,payment_method,buyer_name,buyer_email,sold_by,staff_note,exchanged_from_order_id,stripe_payment_intent_id,created_at,catalog_sessions(starts_at,location,catalog_items(title,location))",
+      "id,account_id,status,total_cents,sales_channel,payment_method,buyer_name,buyer_email,sold_by,staff_note,exchanged_from_order_id,stripe_payment_intent_id,created_at,catalog_sessions(starts_at,doors_open_at,ends_at,location,catalog_items(title,location))",
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -127,19 +132,23 @@ export default async function TicketOrderDetailPage({
   const issued = tickets.filter((ticket) => ticket.status === "issued");
   const checkedIn = tickets.some((ticket) => ticket.status === "checked_in");
   const exchanged = tickets.some((ticket) => ticket.status === "exchanged");
-  const canExchange = order.status === "paid" && issued.length > 0;
+  const canExchange =
+    can(access, "ticket_exchanges") && order.status === "paid" && issued.length > 0;
   const canVoid =
+    can(access, "box_office") &&
     order.sales_channel === "box_office" &&
     order.status === "paid" &&
     order.payment_method !== "stripe" &&
     !checkedIn &&
     !exchanged;
   const canRefund =
+    can(access, "refunds") &&
     order.status === "paid" &&
     Boolean(order.stripe_payment_intent_id) &&
     !checkedIn &&
     !exchanged;
   const canCancelPending =
+    can(access, "box_office") &&
     order.sales_channel === "box_office" && order.status === "pending_payment";
   const dates = canExchange ? await getUpcomingEventDates(supabase) : [];
   const qrCodes = new Map(
@@ -158,9 +167,7 @@ export default async function TicketOrderDetailPage({
     ),
   );
   const title = order.catalog_sessions?.catalog_items?.title ?? "Allens Lane event";
-  const when = order.catalog_sessions?.starts_at
-    ? eventDateTime.format(new Date(order.catalog_sessions.starts_at))
-    : "Date to be announced";
+  const when = formatEventWhen(order.catalog_sessions ?? {});
   const where =
     order.catalog_sessions?.location ??
     order.catalog_sessions?.catalog_items?.location ??
@@ -338,7 +345,7 @@ export default async function TicketOrderDetailPage({
               {dates.map((date) => (
                 <optgroup
                   key={date.sessionId}
-                  label={`${date.title} · ${eventDateTime.format(new Date(date.startsAt))}`}
+                  label={`${date.title} · ${formatEventWhen({ starts_at: date.startsAt, doors_open_at: date.doorsOpenAt })}`}
                 >
                   {date.ticketTypes.map((type) => (
                     <option

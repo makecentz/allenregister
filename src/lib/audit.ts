@@ -4,11 +4,13 @@ export const AUDIT_AREAS: Record<string, string> = {
   ticket_types: "Ticket tiers",
   donation_funds: "Donation funds",
   instructors: "Instructors",
-  staff_roles: "Staff access",
+  staff_roles: "Admin access",
+  staff_permissions: "Admin permissions",
   orders: "Shop orders",
   ticket_orders: "Ticket orders",
   ticket_exchanges: "Ticket exchanges",
   account_credit_entries: "Account credit",
+  inventory_shipments: "Shop shipments",
   mailer_settings: "Mailer settings",
   mailer_contacts: "Mailer contacts",
   mailer_segments: "Mailer segments",
@@ -25,6 +27,7 @@ export const AUDIT_AREAS: Record<string, string> = {
   promo_codes: "Promo codes",
   scholarships: "Scholarships",
   payment_plans: "Payment plans",
+  camper_profiles: "Camper forms",
 };
 
 const NAME_FIELDS = ["title", "name", "full_name", "code", "ticket_code", "recipient_name"];

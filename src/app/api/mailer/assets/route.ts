@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { can } from "@/lib/permissions";
+import { loadStaffAccess } from "@/lib/staff-access";
 
 const ALLOWED = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -9,12 +11,8 @@ async function staffOnly() {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) return null;
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  return role ? claims.claims.sub : null;
+  const access = await loadStaffAccess(supabase, claims.claims.sub);
+  return can(access, "mailer") ? claims.claims.sub : null;
 }
 
 // Image library for the email builder. Images are public so they display in

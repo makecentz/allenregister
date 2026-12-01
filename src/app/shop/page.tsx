@@ -22,6 +22,10 @@ export default async function ShopPage({
   const products = category
     ? allProducts.filter((product) => product.audience === category)
     : allProducts;
+  // Only offer a category filter when something in it is for sale.
+  const shownCategories = categories.filter(
+    (name) => name === category || allProducts.some((product) => product.audience === name),
+  );
   return (
     <SiteFrame>
       <main className="catalog-page">
@@ -41,7 +45,7 @@ export default async function ShopPage({
           >
             All products
           </Link>
-          {categories.map((name) => (
+          {shownCategories.map((name) => (
             <Link
               aria-current={category === name ? "page" : undefined}
               className={`filter-pill${category === name ? " active" : ""}`}

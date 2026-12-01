@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { refundTicketOrder } from "@/app/admin/order-actions";
 import { SALES_CHANNEL_LABELS } from "@/lib/box-office";
 import { createClient } from "@/lib/supabase/server";
+import { can } from "@/lib/permissions";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -31,12 +33,7 @@ export default async function TicketOrdersPage({
   const { data: claims } = await supabase.auth.getClaims();
   const user = claims?.claims;
   if (!user) redirect("/login?next=/admin/ticket-orders");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  const access = await requirePagePermission(supabase, user.sub, "orders");
 
   const { data: orders } = await supabase
     .from("ticket_orders")
@@ -135,7 +132,8 @@ export default async function TicketOrdersPage({
                     />
                     {order.status.replace("_", " ")}
                   </span>
-                  {order.status === "paid" &&
+                  {can(access, "refunds") &&
+                  order.status === "paid" &&
                   checkedIn === 0 &&
                   !exchanged &&
                   order.stripe_payment_intent_id ? (

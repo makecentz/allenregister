@@ -41,6 +41,7 @@ export function SiteFooter() {
       <p><strong>Allens Lane Art Center</strong><br />601 W Allens Lane · Philadelphia, PA 19119</p>
       <div>
         <Link href="/gift-certificates">Gift certificates</Link>
+        <Link href="/scholarships">Scholarships</Link>
         <Link href="/account">My account</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>

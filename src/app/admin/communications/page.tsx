@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { sendProgramEmail } from "@/app/admin/actions";
 import { createClient } from "@/lib/supabase/server";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -23,12 +24,7 @@ export default async function CommunicationsPage({
   const { data: claims } = await supabase.auth.getClaims();
   const user = claims?.claims;
   if (!user) redirect("/login?next=/admin/communications");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  await requirePagePermission(supabase, user.sub, "communications");
 
   const [{ data: offerings }, { data: logs }] = await Promise.all([
     supabase

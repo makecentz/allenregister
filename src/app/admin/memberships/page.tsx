@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isMembershipActive } from "@/lib/membership-status";
+import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
@@ -22,12 +23,7 @@ export default async function AdminMembershipsPage() {
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   if (!user) redirect("/login?next=/admin/memberships");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
+  await requirePagePermission(supabase, user.sub, "memberships");
 
   const [{ data: plans }, { data: membershipRows }] = await Promise.all([
     supabase

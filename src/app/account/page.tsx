@@ -1,25 +1,22 @@
 import Link from "next/link";
+import { formatEventWhen } from "@/lib/event-times";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { beginRegistrationCheckout } from "@/app/checkout/actions";
 import { SiteFrame } from "@/components/site-frame";
 import {
-  applyForScholarship,
   saveParticipant,
   saveProfile,
   withdrawScholarship,
+  emailMyTickets,
 } from "@/app/account/actions";
 import {
   AccountCreditField,
   PaymentOptionField,
   PromoCodeField,
 } from "@/components/checkout-fields";
-import {
-  INCOME_RANGES,
-  REQUESTED_PERCENTS,
-  todayIsoDate,
-} from "@/lib/scholarships";
+import { scholarshipTypeLabel, todayIsoDate } from "@/lib/scholarships";
 import { withdrawFromWaitlist } from "@/app/waitlist/actions";
 import { isMembershipActive } from "@/lib/membership-status";
 import { todayIso } from "@/lib/participant-validation";
@@ -82,7 +79,7 @@ export default async function AccountPage({
   const { data: tickets } = await supabase
     .from("tickets")
     .select(
-      "id,ticket_code,status,ticket_types(name,catalog_sessions(starts_at,location,catalog_items(title))),ticket_orders!inner(account_id)",
+      "id,ticket_code,status,ticket_types(name,catalog_sessions(starts_at,doors_open_at,ends_at,location,catalog_items(title))),ticket_orders!inner(account_id)",
     )
     .eq("ticket_orders.account_id", user.sub)
     .in("status", ["issued", "checked_in"])
@@ -113,7 +110,7 @@ export default async function AccountPage({
   const { data: scholarships } = await supabase
     .from("scholarships")
     .select(
-      "id,status,requested_percent,award_percent,award_budget_cents,used_cents,valid_until,program_interest,income_range,staff_note,created_at",
+      "id,status,requested_percent,award_type,award_percent,award_budget_cents,used_cents,valid_until,period_start,period_end,program_interest,income_range,staff_note,students,created_at",
     )
     .eq("account_id", user.sub)
     .order("created_at", { ascending: false });
@@ -165,14 +162,15 @@ export default async function AccountPage({
             <p className="eyebrow">Staff access</p>
             <h2>Manage Allens Lane</h2>
             <p>
-              You are signed in as an {staffRole.role}. Create offerings, manage
-              donation funds, and review registration reports.
+              {staffRole.role === "super_admin"
+                ? "You are the super user. You can use every part of the staff portal and choose what other admins can do."
+                : "You are an admin. The staff dashboard shows the parts of the portal you have permission to use."}
             </p>
             <div>
               <Link className="button button-primary" href="/admin">
                 Open staff dashboard
               </Link>
-              <Link href="/admin/reports">View reports</Link>
+              {staffRole.role === "super_admin" ? <Link href="/admin/staff">Admins &amp; permissions</Link> : null}
             </div>
           </section>
         ) : null}
@@ -400,9 +398,15 @@ export default async function AccountPage({
             <p>You are not currently waiting for a class or camp space.</p>
           )}
         </section>
-        <section className="account-purchases">
+        <section className="account-purchases" id="tickets">
           <p className="eyebrow">Event tickets</p>
           <h2>Your ticket wallet</h2>
+          {tickets?.length ? (
+            <form action={emailMyTickets} className="wallet-resend">
+              <p>Need your tickets in your inbox? We&apos;ll email every upcoming ticket to the address on your account.</p>
+              <button className="button">Email my tickets</button>
+            </form>
+          ) : null}
           {tickets?.length ? (
             <div className="registration-list">
               {tickets.map((ticket) => {
@@ -410,6 +414,8 @@ export default async function AccountPage({
                   name?: string;
                   catalog_sessions?: {
                     starts_at?: string;
+                    doors_open_at?: string | null;
+                    ends_at?: string | null;
                     catalog_items?: { title?: string } | null;
                   } | null;
                 } | null;
@@ -419,6 +425,8 @@ export default async function AccountPage({
                       {type?.catalog_sessions?.catalog_items?.title ??
                         "Allens Lane event"}
                     </strong>
+                    <br />
+                    <span>{formatEventWhen(type?.catalog_sessions ?? {})}</span>
                     <br />
                     <span>
                       {type?.name ?? "Admission"} ·{" "}
@@ -540,9 +548,23 @@ export default async function AccountPage({
                   <div className="registration-entry" key={scholarship.id}>
                     <strong>
                       {scholarship.status === "approved"
-                        ? `${scholarship.award_percent}% scholarship`
-                        : `Application for ${scholarship.requested_percent}% assistance`}
+                        ? scholarship.award_type === "credit"
+                          ? `${money.format((scholarship.award_budget_cents ?? 0) / 100)} scholarship`
+                          : `${scholarship.award_percent}% scholarship`
+                        : `Application: ${scholarshipTypeLabel(scholarship.requested_percent).toLowerCase()}`}
+                      {scholarship.program_interest ? ` · ${scholarship.program_interest}` : ""}
                     </strong>
+                    {Array.isArray(scholarship.students) && scholarship.students.length ? (
+                      <>
+                        <br />
+                        <span>
+                          For{" "}
+                          {(scholarship.students as { first_name?: string }[])
+                            .map((student) => student.first_name)
+                            .join(", ")}
+                        </span>
+                      </>
+                    ) : null}
                     <br />
                     <span className="registration-status">
                       {scholarship.status === "submitted"
@@ -553,7 +575,21 @@ export default async function AccountPage({
                       · submitted{" "}
                       {shortDate.format(new Date(scholarship.created_at))}
                     </span>
-                    {scholarship.status === "approved" && !expired ? (
+                    {scholarship.status === "approved" &&
+                    scholarship.award_type === "credit" ? (
+                      <p>
+                        {money.format((scholarship.award_budget_cents ?? 0) / 100)}{" "}
+                        was added to your household credit
+                        {scholarship.period_start && scholarship.period_end
+                          ? ` for ${shortDate.format(new Date(`${scholarship.period_start}T12:00:00`))} – ${shortDate.format(new Date(`${scholarship.period_end}T12:00:00`))}`
+                          : ""}
+                        . Tick &ldquo;Use my account credit&rdquo; at checkout to
+                        use it.
+                      </p>
+                    ) : null}
+                    {scholarship.status === "approved" &&
+                    scholarship.award_type !== "credit" &&
+                    !expired ? (
                       <p>
                         {money.format(remainingCents / 100)} of{" "}
                         {money.format(
@@ -587,81 +623,17 @@ export default async function AccountPage({
             </div>
           ) : (
             <p>
-              Allens Lane offers need-based scholarships for classes and camp.
-              Applications are private and reviewed by Allens Lane staff.
+              Allens Lane offers need-based partial and full scholarships for
+              camp and classes. Applications are private and reviewed by
+              Allens Lane staff.
             </p>
           )}
           {!hasPendingScholarship ? (
-            <form action={applyForScholarship} className="account-form">
-              <h3>Apply for a scholarship</h3>
-              <div className="account-form-grid">
-                <label>
-                  Who is this for?
-                  <select name="participantId" defaultValue="">
-                    <option value="">Our whole household</option>
-                    {(participants ?? []).map((participant) => (
-                      <option key={participant.id} value={participant.id}>
-                        {participant.first_name} {participant.last_name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Class or camp of interest
-                  <input
-                    maxLength={200}
-                    name="programInterest"
-                    placeholder="e.g. Summer camp week 2"
-                  />
-                </label>
-                <label>
-                  Household size
-                  <input
-                    max={20}
-                    min={1}
-                    name="householdSize"
-                    required
-                    type="number"
-                  />
-                </label>
-                <label>
-                  Annual household income
-                  <select name="incomeRange" required defaultValue="">
-                    <option disabled value="">
-                      Choose a range
-                    </option>
-                    {INCOME_RANGES.map((range) => (
-                      <option key={range.value} value={range.value}>
-                        {range.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Assistance requested
-                  <select name="requestedPercent" required defaultValue="50">
-                    {REQUESTED_PERCENTS.map((percent) => (
-                      <option key={percent} value={percent}>
-                        {percent}% of tuition
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <label>
-                Tell us a little about your request
-                <textarea
-                  maxLength={2000}
-                  minLength={20}
-                  name="reason"
-                  required
-                  rows={4}
-                />
-              </label>
-              <button className="button button-primary">
-                Submit application
-              </button>
-            </form>
+            <p>
+              <Link className="button button-primary" href="/scholarships">
+                Apply for a scholarship
+              </Link>
+            </p>
           ) : null}
         </section>
         {creditEntries?.length ? (
@@ -669,7 +641,7 @@ export default async function AccountPage({
           <p className="eyebrow">Account credit</p>
           <h2>Household credit: {money.format(credit.balanceCents / 100)}</h2>
           <p>
-            Credit from classes you could not use. It can pay for any class or
+            Credit from scholarships and from classes you could not use. It can pay for any class or
             camp for anyone in your household, a shop item or a membership.
             Tick “Use my account credit” at checkout.
           </p>

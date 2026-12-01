@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { can, type Permission } from "@/lib/permissions";
+import { loadStaffAccess } from "@/lib/staff-access";
 import { createClient } from "@/lib/supabase/server";
 
 export const instant = false;
@@ -25,23 +27,56 @@ type CommerceOrderMetric = {
 };
 type DonationMetric = { account_id: string; status: string; amount_cents: number; created_at: string };
 
+const DASHBOARD_LINKS: {
+  href: string;
+  title: string;
+  description: string;
+  permission: Permission | readonly Permission[];
+}[] = [
+  { href: "/admin/classes", title: "Classes", description: "Manage course catalog and schedules", permission: "catalog" },
+  { href: "/admin/camp", title: "Summer camp", description: "Manage camp sessions and capacity", permission: "catalog" },
+  { href: "/admin/events", title: "Events", description: "Create productions and ticket tiers", permission: "catalog" },
+  { href: "/admin/ticket-orders", title: "Ticket orders", description: "Review sales and attendance", permission: "orders" },
+  { href: "/admin/box-office", title: "Box office", description: "Sell tickets in person and exchange tickets", permission: "box_office" },
+  { href: "/admin/account-credit", title: "Account credit", description: "Turn unused classes into household credit", permission: "account_credit" },
+  { href: "/admin/mailer", title: "Allens Lane Mailer", description: "Newsletters, automations and the mailing list", permission: "mailer" },
+  { href: "/admin/check-in", title: "Check-in", description: "Scan or enter ticket codes", permission: "check_in" },
+  { href: "/admin/attendance", title: "Attendance", description: "Track class and camp participation", permission: "attendance" },
+  { href: "/admin/waitlist", title: "Waitlists", description: "Offer and manage program spaces", permission: "waitlist" },
+  { href: "/admin/communications", title: "Email students", description: "Send updates to confirmed households", permission: "communications" },
+  { href: "/admin/reports", title: "Reports", description: "Export rosters and review activity", permission: "reports" },
+  { href: "/admin/products", title: "Shop", description: "Add and edit shop products", permission: "products" },
+  { href: "/admin/inventory", title: "Inventory", description: "Stock levels, shipments and low-stock alerts", permission: ["inventory_receive", "inventory_adjust"] },
+  { href: "/admin/inventory/receive", title: "Receive a shipment", description: "Log a delivery so shop stock goes up", permission: "inventory_receive" },
+  { href: "/admin/orders", title: "Orders", description: "Review shop and membership purchases", permission: "orders" },
+  { href: "/admin/memberships", title: "Memberships", description: "Manage plans and paid members", permission: "memberships" },
+  { href: "/admin/customers", title: "Customers", description: "Review household activity and purchases", permission: "customers" },
+  { href: "/admin/instructors", title: "Instructors", description: "Manage public teaching profiles", permission: "catalog" },
+  { href: "/admin/funds", title: "Giving", description: "Manage donation funds", permission: "donations" },
+  { href: "/admin/promo-codes", title: "Promo codes", description: "Create and track checkout discounts", permission: "discounts" },
+  { href: "/admin/scholarships", title: "Scholarships", description: "Review applications and awards", permission: "scholarships" },
+  { href: "/admin/payment-plans", title: "Payment plans", description: "Track monthly tuition payments", permission: "payment_plans" },
+  { href: "/admin/audit-log", title: "Audit log", description: "See who changed what, and when", permission: "audit_log" },
+];
+
 function dayLabel(value: string) {
   return new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(
     new Date(value),
   );
 }
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ message?: string; error?: string }>;
+}) {
+  const { message, error } = await searchParams;
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   if (!user) redirect("/login?next=/admin");
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.sub)
-    .maybeSingle();
-  if (!role)
+  const access = await loadStaffAccess(supabase, user.sub);
+  if (!access)
     return (
       <main className="admin-page">
         <Link href="/">← Back to home</Link>
@@ -50,12 +85,62 @@ export default async function AdminPage() {
           <h1>Access pending</h1>
           <p>
             Your account is active, but it has not yet been assigned a staff
-            role. Ask a system administrator to activate access.
+            role. Ask the super user to activate access.
           </p>
           <Link className="button button-primary" href="/account">
             Go to my account
           </Link>
         </section>
+      </main>
+    );
+
+  const links = DASHBOARD_LINKS.filter((link) => can(access, link.permission));
+  const notices = (
+    <>
+      {message ? <p className="success-message">{message}</p> : null}
+      {error ? <p className="form-error">{error}</p> : null}
+    </>
+  );
+  const linkSection = (
+    <section className="dashboard-links">
+      {access.isSuperAdmin ? (
+        <Link href="/admin/staff">
+          <strong>Admins &amp; permissions</strong>
+          <span>Make people admins and choose what they can do</span>
+        </Link>
+      ) : null}
+      {links.map((link) => (
+        <Link href={link.href} key={link.href}>
+          <strong>{link.title}</strong>
+          <span>{link.description}</span>
+        </Link>
+      ))}
+    </section>
+  );
+
+  // Admins without the Reports permission see only their own areas, not
+  // sales and revenue figures.
+  if (!can(access, "reports"))
+    return (
+      <main className="admin-page">
+        <header className="admin-header">
+          <div>
+            <p className="eyebrow">Allens Lane staff portal</p>
+            <h1>Admin dashboard</h1>
+          </div>
+          <div>
+            <Link className="admin-home" href="/">
+              View website
+            </Link>
+          </div>
+        </header>
+        <p className="admin-page-intro">
+          {links.length
+            ? "These are the parts of the staff portal you can use. Ask the super user if you need access to something else."
+            : "Your admin account does not have any permissions yet. Ask the super user to choose what you can do."}
+        </p>
+        {notices}
+        {linkSection}
       </main>
     );
 
@@ -200,9 +285,11 @@ export default async function AdminPage() {
           <Link className="admin-home" href="/">
             View website
           </Link>
-          <Link className="button button-primary" href="/admin/catalog/new">
-            Add offering
-          </Link>
+          {can(access, ["catalog", "products"]) ? (
+            <Link className="button button-primary" href="/admin/catalog/new">
+              Add offering
+            </Link>
+          ) : null}
         </div>
       </header>
       <p className="admin-page-intro">
@@ -300,106 +387,8 @@ export default async function AdminPage() {
           </dl>
         </article>
       </section>
-      <section className="dashboard-links">
-        <Link href="/admin/classes">
-          <strong>Classes</strong>
-          <span>Manage course catalog and schedules</span>
-        </Link>
-        <Link href="/admin/camp">
-          <strong>Summer camp</strong>
-          <span>Manage camp sessions and capacity</span>
-        </Link>
-        <Link href="/admin/events">
-          <strong>Events</strong>
-          <span>Create productions and ticket tiers</span>
-        </Link>
-        <Link href="/admin/ticket-orders">
-          <strong>Ticket orders</strong>
-          <span>Review sales and attendance</span>
-        </Link>
-        <Link href="/admin/box-office">
-          <strong>Box office</strong>
-          <span>Sell tickets in person and exchange tickets</span>
-        </Link>
-        <Link href="/admin/account-credit">
-          <strong>Account credit</strong>
-          <span>Turn unused classes into household credit</span>
-        </Link>
-        <Link href="/admin/mailer">
-          <strong>Allens Lane Mailer</strong>
-          <span>Newsletters, automations and the mailing list</span>
-        </Link>
-        <Link href="/admin/check-in">
-          <strong>Check-in</strong>
-          <span>Scan or enter ticket codes</span>
-        </Link>
-        <Link href="/admin/attendance">
-          <strong>Attendance</strong>
-          <span>Track class and camp participation</span>
-        </Link>
-        <Link href="/admin/waitlist">
-          <strong>Waitlists</strong>
-          <span>Offer and manage program spaces</span>
-        </Link>
-        <Link href="/admin/communications">
-          <strong>Email students</strong>
-          <span>Send updates to confirmed households</span>
-        </Link>
-        {role.role === "admin" ? (
-          <Link href="/admin/staff">
-            <strong>Staff access</strong>
-            <span>Assign administrator and staff roles</span>
-          </Link>
-        ) : null}
-        <Link href="/admin/reports">
-          <strong>Reports</strong>
-          <span>Export rosters and review activity</span>
-        </Link>
-        <Link href="/admin/products">
-          <strong>Shop</strong>
-          <span>Manage inventory and merchandise</span>
-        </Link>
-        <Link href="/admin/orders">
-          <strong>Orders</strong>
-          <span>Review shop and membership purchases</span>
-        </Link>
-        <Link href="/admin/memberships">
-          <strong>Memberships</strong>
-          <span>Manage plans and paid members</span>
-        </Link>
-        <Link href="/admin/customers">
-          <strong>Customers</strong>
-          <span>Review household activity and purchases</span>
-        </Link>
-        <Link href="/admin/instructors">
-          <strong>Instructors</strong>
-          <span>Manage public teaching profiles</span>
-        </Link>
-        <Link href="/admin/funds">
-          <strong>Giving</strong>
-          <span>Manage donation funds</span>
-        </Link>
-        <Link href="/admin/promo-codes">
-          <strong>Promo codes</strong>
-          <span>Create and track checkout discounts</span>
-        </Link>
-        {role.role === "admin" ? (
-          <Link href="/admin/scholarships">
-            <strong>Scholarships</strong>
-            <span>Review applications and awards</span>
-          </Link>
-        ) : null}
-        <Link href="/admin/payment-plans">
-          <strong>Payment plans</strong>
-          <span>Track monthly tuition payments</span>
-        </Link>
-        {role.role === "admin" ? (
-          <Link href="/admin/audit-log">
-            <strong>Audit log</strong>
-            <span>See who changed what, and when</span>
-          </Link>
-        ) : null}
-      </section>
+      {notices}
+      {linkSection}
       <section className="report-section">
         <div className="report-heading">
           <div>

@@ -4,23 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import type { Permission } from "@/lib/permissions";
+import { requireStaffPermission } from "@/lib/staff-access";
 
 function value(formData: FormData, name: string) {
   return String(formData.get(name) ?? "").trim();
 }
 
-async function requireStaff(next = "/admin/orders") {
-  const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims) redirect(`/login?next=${encodeURIComponent(next)}`);
-  const { data: role } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  if (!role) redirect("/admin");
-  return supabase;
+async function requireStaff(permission: Permission, next = "/admin/orders") {
+  return requireStaffPermission(permission, next);
 }
 
 export async function updateOrderFulfillment(formData: FormData) {
@@ -38,8 +30,10 @@ export async function updateOrderFulfillment(formData: FormData) {
     ].includes(fulfillmentStatus)
   )
     redirect("/admin/orders?error=Choose+a+valid+fulfillment+status.");
-  const supabase = await requireStaff();
-  const { error } = await supabase
+  const { userId } = await requireStaff("orders");
+  // Staff cannot update orders directly in the database, so the server saves
+  // the change for them (the audit log records who).
+  const { error } = await createAdminClient(userId)
     .from("orders")
     .update({
       fulfillment_status: fulfillmentStatus,
@@ -63,7 +57,7 @@ export async function updateOrderFulfillment(formData: FormData) {
 export async function refundCommerceOrder(formData: FormData) {
   const orderId = value(formData, "orderId");
   if (!orderId) redirect("/admin/orders?error=Order+not+found.");
-  const supabase = await requireStaff();
+  const { supabase, userId } = await requireStaff("refunds");
   const { data: order } = await supabase
     .from("orders")
     .select("id,status,stripe_payment_intent_id")
@@ -81,7 +75,7 @@ export async function refundCommerceOrder(formData: FormData) {
       },
       { idempotencyKey: `allens-lane-order-refund-${order.id}` },
     );
-    const { error } = await supabase
+    const { error } = await createAdminClient(userId)
       .from("orders")
       .update({
         status: refund.status === "succeeded" ? "refunded" : "refund_pending",
@@ -98,15 +92,34 @@ export async function refundCommerceOrder(formData: FormData) {
       `/admin/orders?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to request the refund.")}`,
     );
   }
+  let restocked = 0;
+  if (value(formData, "restock") === "yes") {
+    const { data, error } = await supabase.rpc("restock_refunded_order", {
+      p_order_id: order.id,
+    });
+    if (error)
+      redirect(
+        `/admin/orders?error=${encodeURIComponent(`The refund was requested, but the items could not be returned to stock: ${error.message}`)}`,
+      );
+    restocked = Number(data ?? 0);
+    revalidatePath("/admin/inventory");
+    revalidatePath("/shop");
+  }
   revalidatePath("/admin/orders");
   revalidatePath("/account");
-  redirect("/admin/orders?message=Refund+requested+through+Stripe");
+  redirect(
+    `/admin/orders?message=${encodeURIComponent(
+      restocked
+        ? `Refund requested through Stripe and ${restocked} ${restocked === 1 ? "item" : "items"} returned to stock.`
+        : "Refund requested through Stripe.",
+    )}`,
+  );
 }
 
 export async function refundTicketOrder(formData: FormData) {
   const orderId = value(formData, "orderId");
   if (!orderId) redirect("/admin/ticket-orders?error=Ticket+order+not+found.");
-  const supabase = await requireStaff("/admin/ticket-orders");
+  const { supabase } = await requireStaff("refunds", "/admin/ticket-orders");
   const { data: order } = await supabase
     .from("ticket_orders")
     .select("id,status,stripe_payment_intent_id")

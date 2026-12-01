@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { requireStaffPermission } from "@/lib/staff-access";
 
 function text(formData: FormData, name: string) {
   return String(formData.get(name) ?? "").trim();
@@ -18,9 +18,10 @@ function go(accountId: string, key: "message" | "error", value: string): never {
 }
 
 async function staffClient(accountId: string) {
-  const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims) redirect(`/login?next=${encodeURIComponent(`/admin/account-credit?account=${accountId}`)}`);
+  const { supabase } = await requireStaffPermission(
+    "account_credit",
+    `/admin/account-credit?account=${accountId}`,
+  );
   return supabase;
 }
 
