@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { addAdmin, removeAdmin, updateAdmin } from "@/app/admin/staff/actions";
+import {
+  addAdmin,
+  removeAdmin,
+  sendAdminPasswordReset,
+  updateAccount,
+  updateAdmin,
+} from "@/app/admin/staff/actions";
 import {
   PERMISSION_GROUPS,
   permissionLabel,
@@ -191,6 +197,35 @@ export default async function StaffPage({
                 Since{" "}
                 {formatSince(person.created_at)}
               </p>
+              <details className="staff-card-edit">
+                <summary>Edit name and email</summary>
+                <form className="admin-form staff-form" action={updateAccount}>
+                  <input name="userId" type="hidden" value={person.user_id} />
+                  <label>
+                    Name
+                    <input defaultValue={person.name ?? ""} name="fullName" required type="text" />
+                  </label>
+                  <label>
+                    Sign-in email
+                    <input
+                      autoComplete="off"
+                      defaultValue={person.email.includes("@") ? person.email : ""}
+                      name="email"
+                      required
+                      type="email"
+                    />
+                  </label>
+                  <p className="admin-row-note">
+                    A new email takes effect straight away; they sign in with it
+                    next time, using the same password.
+                  </p>
+                  <button className="button button-primary">Save name and email</button>
+                </form>
+                <form action={sendAdminPasswordReset} className="staff-remove">
+                  <input name="userId" type="hidden" value={person.user_id} />
+                  <button className="admin-home">Send password reset email</button>
+                </form>
+              </details>
               {person.user_id === userId ? (
                 <p className="admin-row-note">This is your account.</p>
               ) : (

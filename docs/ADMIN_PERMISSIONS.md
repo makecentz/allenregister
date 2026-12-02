@@ -50,6 +50,10 @@ Then run `supabase/migrations/20261202120000_staff_directory.sql`. It lets
 the Admins & permissions page show names and emails and look up accounts by
 email, without the website needing the Supabase service role key.
 
+Then run `supabase/migrations/20261202130000_edit_staff_accounts.sql`. It
+lets the super user change an admin's name and sign-in email and send them a
+password reset email from the same page.
+
 ## Making someone an admin
 
 1. They sign up on the website with their own email.
@@ -58,6 +62,9 @@ email, without the website needing the Supabase service role key.
    **Add admin**.
 
 To change or remove someone later, open **Change access** on their card.
+To fix their name or sign-in email, or send them a password reset email, open
+**Edit name and email**. These changes are in the audit log under "Admin
+accounts".
 You cannot demote or remove your own super user account.
 
 ## Permissions

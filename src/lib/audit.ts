@@ -6,6 +6,7 @@ export const AUDIT_AREAS: Record<string, string> = {
   instructors: "Instructors",
   staff_roles: "Admin access",
   staff_permissions: "Admin permissions",
+  staff_accounts: "Admin accounts",
   orders: "Shop orders",
   ticket_orders: "Ticket orders",
   ticket_exchanges: "Ticket exchanges",
