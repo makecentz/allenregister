@@ -46,6 +46,10 @@ access" and "Admin permissions"), including who made it.
    If someone else is a super user and should not be, change them in
    **Admin → Admins & permissions** afterwards.
 
+Then run `supabase/migrations/20261202120000_staff_directory.sql`. It lets
+the Admins & permissions page show names and emails and look up accounts by
+email, without the website needing the Supabase service role key.
+
 ## Making someone an admin
 
 1. They sign up on the website with their own email.

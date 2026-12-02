@@ -8,7 +8,6 @@ import {
   type StaffRole,
 } from "@/lib/permissions";
 import { requireSuperAdmin } from "@/lib/staff-access";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 export const instant = false;
 
@@ -80,59 +79,49 @@ export default async function StaffPage({
   const { message, error } = await searchParams;
   const { supabase, userId } = await requireSuperAdmin("/admin/staff");
 
-  // Problems loading names or emails are shown on the page instead of
-  // crashing it, so the super user can still manage access.
+  // Names and emails come from a super-user-only database function, so the
+  // page does not depend on the service role key. Problems are shown on the
+  // page instead of crashing it.
   const problems: string[] = [];
-  const [{ data: roleRows, error: roleError }, { data: grantRows, error: grantError }] =
-    await Promise.all([
+  type DirectoryRow = StaffRow & {
+    email: string | null;
+    full_name: string | null;
+    permissions: string[] | null;
+  };
+  const { data: directory, error: directoryError } = await supabase.rpc("staff_directory");
+  let people: (StaffRow & { email: string; name: string | null; permissions: Permission[] })[];
+  if (!directoryError) {
+    people = ((directory ?? []) as DirectoryRow[]).map((row) => ({
+      user_id: row.user_id,
+      role: row.role,
+      created_at: row.created_at,
+      email: row.email ?? row.user_id,
+      name: row.full_name || null,
+      permissions: (row.permissions ?? []) as Permission[],
+    }));
+  } else {
+    // The staff_directory update has not been run in Supabase yet.
+    problems.push(
+      `Names and emails need the latest database update (20261202120000_staff_directory.sql): ${directoryError.message}`,
+    );
+    const [{ data: roleRows }, { data: grantRows }] = await Promise.all([
       supabase.from("staff_roles").select("user_id,role,created_at").order("created_at"),
       supabase.from("staff_permissions").select("user_id,permission"),
     ]);
-  if (roleError) problems.push(`Staff list: ${roleError.message}`);
-  if (grantError) problems.push(`Permissions: ${grantError.message}`);
-  const staff = (roleRows ?? []) as StaffRow[];
-  const grants = new Map<string, Permission[]>();
-  for (const row of grantRows ?? []) {
-    const list = grants.get(row.user_id) ?? [];
-    list.push(row.permission as Permission);
-    grants.set(row.user_id, list);
-  }
-
-  const names = new Map<string, string | null>();
-  const emails = new Map<string, string>();
-  try {
-    const admin = createAdminClient();
-    if (staff.length) {
-      const { data: profiles, error: profileError } = await admin
-        .from("profiles")
-        .select("id,full_name")
-        .in("id", staff.map((row) => row.user_id));
-      if (profileError) problems.push(`Names: ${profileError.message}`);
-      for (const profile of profiles ?? []) names.set(profile.id, profile.full_name);
+    const grants = new Map<string, Permission[]>();
+    for (const row of grantRows ?? []) {
+      const list = grants.get(row.user_id) ?? [];
+      list.push(row.permission as Permission);
+      grants.set(row.user_id, list);
     }
-    await Promise.all(
-      staff.map(async (row) => {
-        try {
-          const { data, error: userError } = await admin.auth.admin.getUserById(row.user_id);
-          if (userError) problems.push(`Email for ${row.user_id}: ${userError.message}`);
-          if (data?.user?.email) emails.set(row.user_id, data.user.email);
-        } catch (lookupError) {
-          problems.push(`Email for ${row.user_id}: ${String(lookupError)}`);
-        }
-      }),
-    );
-  } catch (adminError) {
-    problems.push(`Account details: ${String(adminError)}`);
+    people = ((roleRows ?? []) as StaffRow[]).map((row) => ({
+      ...row,
+      email: row.user_id,
+      name: null,
+      permissions: grants.get(row.user_id) ?? [],
+    }));
   }
   if (problems.length) console.error("[admin/staff]", problems);
-
-  const people = staff.map((row) => ({
-    ...row,
-    email: emails.get(row.user_id) ?? row.user_id,
-    name: names.get(row.user_id) || null,
-    permissions: grants.get(row.user_id) ?? [],
-  }));
-  // Super users first, then admins by name.
   people.sort((a, b) =>
     a.role === b.role
       ? (a.name ?? a.email).localeCompare(b.name ?? b.email)
@@ -167,7 +156,7 @@ export default async function StaffPage({
       {error ? <p className="form-error">{error}</p> : null}
       {problems.length ? (
         <p className="form-error">
-          Some account details could not be loaded: {problems.join(" · ")}
+          {problems.join(" · ")}
         </p>
       ) : null}
 

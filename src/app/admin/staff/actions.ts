@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isPermission } from "@/lib/permissions";
 import { requireSuperAdmin } from "@/lib/staff-access";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 const BACK = "/admin/staff";
 
@@ -43,18 +42,16 @@ async function saveAccess(userId: string, formData: FormData, done: string) {
 export async function addAdmin(formData: FormData) {
   const email = text(formData, "email").toLowerCase();
   if (!email) go("error", "Enter the email address of an existing account.");
-  const { userId: actorId } = await requireSuperAdmin(BACK);
-  const admin = createAdminClient(actorId);
-  let found: string | null = null;
-  for (let page = 1; page <= 20 && !found; page += 1) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-    if (error) go("error", error.message);
-    found = data.users.find((user) => user.email?.trim().toLowerCase() === email)?.id ?? null;
-    if (data.users.length < 1000) break;
-  }
+  const { supabase } = await requireSuperAdmin(BACK);
+  const { data: found, error } = await supabase.rpc("find_account_by_email", { p_email: email });
+  if (error)
+    go(
+      "error",
+      `Could not look up that email. Run the latest database update (20261202120000_staff_directory.sql) in Supabase. (${error.message})`,
+    );
   if (!found)
     go("error", "That email does not belong to an account yet. Ask them to sign up first, then add them here.");
-  await saveAccess(found, formData, `${email} now has admin access.`);
+  await saveAccess(found as string, formData, `${email} now has admin access.`);
 }
 
 export async function updateAdmin(formData: FormData) {
