@@ -3,6 +3,7 @@ import {
   addAdmin,
   removeAdmin,
   sendAdminPasswordReset,
+  setAdminPassword,
   updateAccount,
   updateAdmin,
 } from "@/app/admin/staff/actions";
@@ -198,7 +199,7 @@ export default async function StaffPage({
                 {formatSince(person.created_at)}
               </p>
               <details className="staff-card-edit">
-                <summary>Edit name and email</summary>
+                <summary>Edit name, email and password</summary>
                 <form className="admin-form staff-form" action={updateAccount}>
                   <input name="userId" type="hidden" value={person.user_id} />
                   <label>
@@ -220,6 +221,17 @@ export default async function StaffPage({
                     next time, using the same password.
                   </p>
                   <button className="button button-primary">Save name and email</button>
+                </form>
+                <form className="admin-form staff-form" action={setAdminPassword}>
+                  <input name="userId" type="hidden" value={person.user_id} />
+                  <label>
+                    Set a new password
+                    <input autoComplete="new-password" minLength={8} name="password" required type="text" />
+                  </label>
+                  <p className="admin-row-note">
+                    Works straight away, with no email. Tell them the new password yourself.
+                  </p>
+                  <button className="button button-primary">Save new password</button>
                 </form>
                 <form action={sendAdminPasswordReset} className="staff-remove">
                   <input name="userId" type="hidden" value={person.user_id} />

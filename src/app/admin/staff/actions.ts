@@ -103,3 +103,20 @@ export async function sendAdminPasswordReset(formData: FormData) {
   if (sendError) go("error", `The reset email could not be sent: ${sendError.message}`);
   go("message", `Password reset email sent to ${email}. The link lets them choose a new password.`);
 }
+
+export async function setAdminPassword(formData: FormData) {
+  const userId = text(formData, "userId");
+  if (!userId) go("error", "Admin not found.");
+  const password = String(formData.get("password") ?? "");
+  if (password.length < 8) go("error", "Use a password of at least 8 characters.");
+  const { supabase } = await requireSuperAdmin(BACK);
+  const { error } = await supabase.rpc("set_staff_password", { p_user_id: userId, p_password: password });
+  if (error)
+    go(
+      "error",
+      error.code === "PGRST202"
+        ? "Run the latest database update (20261202140000_set_staff_password.sql) in Supabase."
+        : error.message,
+    );
+  go("message", "New password saved. They can sign in with it now.");
+}
