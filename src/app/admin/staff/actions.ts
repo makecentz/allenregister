@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isPermission } from "@/lib/permissions";
 import { requireSuperAdmin } from "@/lib/staff-access";
@@ -69,4 +70,36 @@ export async function removeAdmin(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath(BACK);
   go("message", "Admin access removed.");
+}
+
+const NEEDS_UPDATE = "Run the latest database update (20261202130000_edit_staff_accounts.sql) in Supabase.";
+
+export async function updateAccount(formData: FormData) {
+  const userId = text(formData, "userId");
+  if (!userId) go("error", "Admin not found.");
+  const { supabase } = await requireSuperAdmin(BACK);
+  const { error } = await supabase.rpc("update_staff_account", {
+    p_user_id: userId,
+    p_full_name: text(formData, "fullName"),
+    p_email: text(formData, "email"),
+  });
+  if (error)
+    go("error", error.code === "PGRST202" ? NEEDS_UPDATE : error.message);
+  revalidatePath(BACK);
+  go("message", "Name and email saved. They sign in with the new email from now on.");
+}
+
+export async function sendAdminPasswordReset(formData: FormData) {
+  const userId = text(formData, "userId");
+  if (!userId) go("error", "Admin not found.");
+  const { supabase } = await requireSuperAdmin(BACK);
+  const { data: email, error } = await supabase.rpc("record_staff_password_reset", { p_user_id: userId });
+  if (error)
+    go("error", error.code === "PGRST202" ? NEEDS_UPDATE : error.message);
+  const origin = (await headers()).get("origin") ?? "";
+  const { error: sendError } = await supabase.auth.resetPasswordForEmail(String(email), {
+    redirectTo: `${origin}/auth/confirm?next=/update-password`,
+  });
+  if (sendError) go("error", `The reset email could not be sent: ${sendError.message}`);
+  go("message", `Password reset email sent to ${email}. The link lets them choose a new password.`);
 }
