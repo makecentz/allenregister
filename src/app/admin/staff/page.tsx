@@ -14,6 +14,13 @@ export const instant = false;
 
 type StaffRow = { user_id: string; role: StaffRole; created_at: string };
 
+function formatSince(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "an unknown date"
+    : new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(date);
+}
+
 function PermissionFields({
   role,
   granted,
@@ -73,10 +80,16 @@ export default async function StaffPage({
   const { message, error } = await searchParams;
   const { supabase, userId } = await requireSuperAdmin("/admin/staff");
 
-  const [{ data: roleRows }, { data: grantRows }] = await Promise.all([
-    supabase.from("staff_roles").select("user_id,role,created_at").order("created_at"),
-    supabase.from("staff_permissions").select("user_id,permission"),
-  ]);
+  // Problems loading names or emails are shown on the page instead of
+  // crashing it, so the super user can still manage access.
+  const problems: string[] = [];
+  const [{ data: roleRows, error: roleError }, { data: grantRows, error: grantError }] =
+    await Promise.all([
+      supabase.from("staff_roles").select("user_id,role,created_at").order("created_at"),
+      supabase.from("staff_permissions").select("user_id,permission"),
+    ]);
+  if (roleError) problems.push(`Staff list: ${roleError.message}`);
+  if (grantError) problems.push(`Permissions: ${grantError.message}`);
   const staff = (roleRows ?? []) as StaffRow[];
   const grants = new Map<string, Permission[]>();
   for (const row of grantRows ?? []) {
@@ -85,22 +98,40 @@ export default async function StaffPage({
     grants.set(row.user_id, list);
   }
 
-  const admin = createAdminClient();
-  const { data: profiles } = staff.length
-    ? await admin.from("profiles").select("id,full_name").in("id", staff.map((row) => row.user_id))
-    : { data: [] };
-  const names = new Map((profiles ?? []).map((profile) => [profile.id, profile.full_name]));
-  const people = await Promise.all(
-    staff.map(async (row) => {
-      const { data } = await admin.auth.admin.getUserById(row.user_id);
-      return {
-        ...row,
-        email: data.user?.email ?? "Account unavailable",
-        name: names.get(row.user_id) || null,
-        permissions: grants.get(row.user_id) ?? [],
-      };
-    }),
-  );
+  const names = new Map<string, string | null>();
+  const emails = new Map<string, string>();
+  try {
+    const admin = createAdminClient();
+    if (staff.length) {
+      const { data: profiles, error: profileError } = await admin
+        .from("profiles")
+        .select("id,full_name")
+        .in("id", staff.map((row) => row.user_id));
+      if (profileError) problems.push(`Names: ${profileError.message}`);
+      for (const profile of profiles ?? []) names.set(profile.id, profile.full_name);
+    }
+    await Promise.all(
+      staff.map(async (row) => {
+        try {
+          const { data, error: userError } = await admin.auth.admin.getUserById(row.user_id);
+          if (userError) problems.push(`Email for ${row.user_id}: ${userError.message}`);
+          if (data?.user?.email) emails.set(row.user_id, data.user.email);
+        } catch (lookupError) {
+          problems.push(`Email for ${row.user_id}: ${String(lookupError)}`);
+        }
+      }),
+    );
+  } catch (adminError) {
+    problems.push(`Account details: ${String(adminError)}`);
+  }
+  if (problems.length) console.error("[admin/staff]", problems);
+
+  const people = staff.map((row) => ({
+    ...row,
+    email: emails.get(row.user_id) ?? row.user_id,
+    name: names.get(row.user_id) || null,
+    permissions: grants.get(row.user_id) ?? [],
+  }));
   // Super users first, then admins by name.
   people.sort((a, b) =>
     a.role === b.role
@@ -134,6 +165,11 @@ export default async function StaffPage({
       </p>
       {message ? <p className="success-message">{message}</p> : null}
       {error ? <p className="form-error">{error}</p> : null}
+      {problems.length ? (
+        <p className="form-error">
+          Some account details could not be loaded: {problems.join(" · ")}
+        </p>
+      ) : null}
 
       <section className="report-section">
         <div className="report-heading">
@@ -164,9 +200,7 @@ export default async function StaffPage({
               </p>
               <p className="admin-row-note">
                 Since{" "}
-                {new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(
-                  new Date(person.created_at),
-                )}
+                {formatSince(person.created_at)}
               </p>
               {person.user_id === userId ? (
                 <p className="admin-row-note">This is your account.</p>
