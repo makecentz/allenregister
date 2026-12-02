@@ -10,9 +10,12 @@ begin
 end $$;
 
 create schema auth;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 create table auth.users (
   id uuid primary key default gen_random_uuid(),
   email text,
+  encrypted_password text,
   raw_user_meta_data jsonb default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

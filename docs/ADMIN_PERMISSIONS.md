@@ -54,6 +54,9 @@ Then run `supabase/migrations/20261202130000_edit_staff_accounts.sql`. It
 lets the super user change an admin's name and sign-in email and send them a
 password reset email from the same page.
 
+Then run `supabase/migrations/20261202140000_set_staff_password.sql`. It lets
+the super user set an admin's password directly.
+
 ## Making someone an admin
 
 1. They sign up on the website with their own email.
@@ -63,7 +66,8 @@ password reset email from the same page.
 
 To change or remove someone later, open **Change access** on their card.
 To fix their name or sign-in email, or send them a password reset email, open
-**Edit name and email**. These changes are in the audit log under "Admin
+**Edit name, email and password**. You can also type a new password for them
+there, which works straight away. These changes are in the audit log under "Admin
 accounts".
 You cannot demote or remove your own super user account.
 
