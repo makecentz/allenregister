@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ReportPrintControls, ReportPrintHeader } from "@/components/report-print";
+import { loadOverview } from "@/lib/operations-report";
 import { loadRevenueReport } from "@/lib/revenue-report";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/permissions";
@@ -11,13 +12,11 @@ export const instant = false;
 type RosterRow = {
   id: string;
   status: string;
-  price_cents: number;
   created_at: string;
   catalog_items: { title?: string; item_type?: string } | null;
   participants: {
     first_name?: string;
     last_name?: string;
-    birth_date?: string | null;
   } | null;
 };
 
@@ -29,7 +28,6 @@ type CommerceOrder = {
   order_items:
     { title?: string; item_type?: string; quantity?: number }[] | null;
 };
-type DonationRevenue = { status: string; amount_cents: number };
 
 const reportOptions = [
   ["overview", "Operations overview"],
@@ -52,51 +50,39 @@ export default async function ReportsPage({
   const { report } = await searchParams;
   const [selected, title] = reportOptions.find(([value]) => value === report) ?? reportOptions[0];
 
-  const [
-    { count: catalogCount },
-    { count: publishedCount },
-    { data: registrations },
-    { data: tickets },
-    { data: commerceOrders },
-    { data: donationRows },
-    revenue,
-  ] = await Promise.all([
-    supabase.from("catalog_items").select("id", { count: "exact", head: true }),
-    supabase
-      .from("catalog_items")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "published"),
-    supabase
-      .from("registrations")
-      .select(
-        "id,status,price_cents,created_at,catalog_items(title,item_type),participants(first_name,last_name,birth_date)",
-      )
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("tickets")
-      .select(
-        "id,status,ticket_code,created_at,ticket_types(name,catalog_sessions(catalog_items(title)))",
-      )
-      .order("created_at", { ascending: false })
-      .limit(100),
-    supabase
-      .from("orders")
-      .select(
-        "id,status,subtotal_cents,created_at,order_items(title,item_type,quantity)",
-      )
-      .order("created_at", { ascending: false })
-      .limit(100),
-    supabase.from("donations").select("status,amount_cents").limit(1000),
+  const result = await Promise.all([
+    selected === "overview" ? loadOverview(supabase) : null,
+    selected === "registrations" ? supabase.from("registrations")
+      .select("id,status,created_at,catalog_items(title,item_type),participants(first_name,last_name)")
+      .order("created_at", { ascending: false }).limit(100).throwOnError() : null,
+    selected === "tickets" ? supabase.from("tickets")
+      .select("id,status,ticket_code,created_at,ticket_types(name,catalog_sessions(catalog_items(title)))")
+      .order("created_at", { ascending: false }).limit(100).throwOnError() : null,
+    selected === "orders" ? supabase.from("orders")
+      .select("id,status,subtotal_cents,created_at,order_items(title,item_type,quantity)")
+      .order("created_at", { ascending: false }).limit(100).throwOnError() : null,
     selected === "revenue" ? loadRevenueReport(supabase) : [],
-  ]);
-  const rows = (registrations ?? []) as unknown as RosterRow[];
-  const drafts = rows.filter(
-    (registration) => registration.status === "draft",
-  ).length;
-  const confirmed = rows.filter(
-    (registration) => registration.status === "confirmed",
-  ).length;
-  const ticketRows = (tickets ?? []) as unknown as {
+  ]).catch((error: unknown) => {
+    console.error("Unable to load admin report", { report: selected, error });
+    return null;
+  });
+
+  if (!result) {
+    const retryHref = selected === "overview" ? "/admin/reports" : `/admin/reports?report=${selected}`;
+    return (
+      <main className="admin-page">
+        <h1>{title}</h1>
+        <p role="alert">This report could not be loaded. Please try again.</p>
+        <a className="button button-primary" href={retryHref}>Retry report</a>{" "}
+        <Link className="button" href="/admin/reports">Back to reports</Link>
+      </main>
+    );
+  }
+
+  const [overview, registrations, tickets, orders, revenue] = result;
+  const rows = (registrations?.data ?? []) as unknown as RosterRow[];
+  const orderRows = (orders?.data ?? []) as unknown as CommerceOrder[];
+  const ticketRows = (tickets?.data ?? []) as unknown as {
     id: string;
     status: string;
     ticket_code: string;
@@ -106,33 +92,10 @@ export default async function ReportsPage({
       catalog_sessions?: { catalog_items?: { title?: string } | null } | null;
     } | null;
   }[];
-  const issuedTickets = ticketRows.filter(
-    (ticket) => ticket.status === "issued" || ticket.status === "checked_in",
-  ).length;
-  const checkedInTickets = ticketRows.filter(
-    (ticket) => ticket.status === "checked_in",
-  ).length;
-  const orderRows = (commerceOrders ?? []) as unknown as CommerceOrder[];
-  const paidCommerceOrders = orderRows.filter(
-    (order) => order.status === "paid",
-  );
-  const commerceRevenue = paidCommerceOrders.reduce(
-    (sum, order) => sum + order.subtotal_cents,
-    0,
-  );
-  const registrationRevenue = rows
-    .filter((registration) => registration.status === "confirmed")
-    .reduce((sum, registration) => sum + registration.price_cents, 0);
-  const donationRevenue = ((donationRows ?? []) as DonationRevenue[])
-    .filter((donation) => donation.status === "paid")
-    .reduce((sum, donation) => sum + donation.amount_cents, 0);
-  const paidMemberships = paidCommerceOrders.filter((order) =>
-    order.order_items?.some((item) => item.item_type === "membership"),
-  ).length;
 
   return (
     <main className="admin-page printable-report">
-      <ReportPrintHeader title={title} />
+      <ReportPrintHeader title={title} details={overview ? "Reporting period: All time" : undefined} />
       <header className="admin-header">
         <div>
           <p className="eyebrow">Allens Lane staff portal</p>
@@ -161,36 +124,37 @@ export default async function ReportsPage({
       {(selected === "overview" || selected === "revenue") && (
         <h2 className="no-print">{title}</h2>
       )}
-      {selected === "overview" && <section className="report-grid">
+      {overview && <p className="no-print">Reporting period: All time</p>}
+      {overview && <section className="report-grid">
         <article>
           <span>Catalog items</span>
-          <strong>{catalogCount ?? 0}</strong>
+          <strong>{overview.catalogCount ?? 0}</strong>
         </article>
         <article>
           <span>Published offerings</span>
-          <strong>{publishedCount ?? 0}</strong>
+          <strong>{overview.publishedCount ?? 0}</strong>
         </article>
         <article>
           <span>Registration drafts</span>
-          <strong>{drafts}</strong>
+          <strong>{overview.drafts}</strong>
         </article>
         <article>
           <span>Confirmed registrations</span>
-          <strong>{confirmed}</strong>
+          <strong>{overview.confirmed}</strong>
         </article>
         <article>
           <span>Issued tickets</span>
-          <strong>{issuedTickets}</strong>
+          <strong>{overview.issuedTickets}</strong>
         </article>
         <article>
           <span>Checked in</span>
-          <strong>{checkedInTickets}</strong>
+          <strong>{overview.checkedInTickets}</strong>
         </article>
         <article>
           <span>Shop & membership revenue</span>
           <strong>
             $
-            {(commerceRevenue / 100).toLocaleString("en-US", {
+            {(overview.commerceRevenue / 100).toLocaleString("en-US", {
               minimumFractionDigits: 2,
             })}
           </strong>
@@ -199,7 +163,7 @@ export default async function ReportsPage({
           <span>Class & camp tuition</span>
           <strong>
             ${
-              (registrationRevenue / 100).toLocaleString("en-US", {
+              (overview.registrationRevenue / 100).toLocaleString("en-US", {
                 minimumFractionDigits: 2,
               })
             }
@@ -209,7 +173,7 @@ export default async function ReportsPage({
           <span>Donations received</span>
           <strong>
             ${
-              (donationRevenue / 100).toLocaleString("en-US", {
+              (overview.donationRevenue / 100).toLocaleString("en-US", {
                 minimumFractionDigits: 2,
               })
             }
@@ -217,7 +181,7 @@ export default async function ReportsPage({
         </article>
         <article>
           <span>Paid memberships</span>
-          <strong>{paidMemberships}</strong>
+          <strong>{overview.paidMemberships}</strong>
         </article>
       </section>}
       {selected === "orders" && <section className="report-section">
