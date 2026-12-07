@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { saveStaffTask } from "@/app/admin/tasks/actions";
+import { TaskAttachments } from "@/components/task-attachments";
 import { loadStaffAccess } from "@/lib/staff-access";
 import { taskDates, TASK_ROLES, TASK_STATUSES } from "@/lib/staff-tasks";
 import { createClient } from "@/lib/supabase/server";
@@ -90,6 +91,7 @@ export default async function StaffTasksPage({
           <details className="staff-task-create">
             <summary>Add a task</summary>
             <p>Responsible does the work. Accountable owns the outcome. Consulted gives input. Informed gets updates.</p>
+            <p>Save the task first to add PDFs or images.</p>
             <TaskForm assignees={assignees} userId={userId} />
           </details>
           <nav className="staff-task-filters" aria-label="Task views">
@@ -117,6 +119,7 @@ export default async function StaffTasksPage({
                   ))}
                 </dl>
                 {canEdit && <details><summary>Edit task</summary><TaskForm assignees={assignees} task={task} userId={userId} /></details>}
+                <TaskAttachments taskId={task.id} canUpload={canEdit} />
               </article>
             );
           })}
