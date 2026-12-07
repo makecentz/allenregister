@@ -101,6 +101,7 @@
 
   .printable-report .roster-head {
     background: white;
+    break-inside: avoid;
     color: #111;
     display: table-header-group;
   }
