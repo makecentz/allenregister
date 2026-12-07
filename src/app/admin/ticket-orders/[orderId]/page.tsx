@@ -5,10 +5,12 @@ import QRCode from "qrcode";
 import {
   cancelPendingBoxOfficeOrder,
   exchangeTickets,
+  resendCustomerTicket,
   voidBoxOfficeOrder,
 } from "@/app/admin/box-office-actions";
 import { refundTicketOrder } from "@/app/admin/order-actions";
 import { PrintButton } from "@/components/print-button";
+import { SendTicketButton } from "@/components/send-ticket-button";
 import {
   EXCHANGE_SETTLEMENTS,
   PAYMENT_METHOD_LABELS,
@@ -103,6 +105,12 @@ export default async function TicketOrderDetailPage({
     .maybeSingle();
   if (!orderData) notFound();
   const order = orderData as unknown as OrderDetail;
+  const canEmailTickets = order.status === "paid" && can(access, ["orders", "box_office"]);
+  const emailUnavailable = /^demo\b/i.test(order.staff_note ?? "")
+    ? "Email sending is off for demo orders."
+    : !order.buyer_email && !order.account_id
+      ? "No customer email on file."
+      : null;
 
   const [{ data: ticketData }, { data: exchangeData }] = await Promise.all([
     supabase
@@ -310,6 +318,18 @@ export default async function TicketOrderDetailPage({
                 />
                 {ticket.status.replace("_", " ")}
               </p>
+              {ticket.status === "issued" && canEmailTickets && (emailUnavailable ? (
+                <div className="no-print">
+                  <button className="button" type="button" disabled>Send to customer email</button>
+                  <p className="small-note">{emailUnavailable}</p>
+                </div>
+              ) : (
+                  <form action={resendCustomerTicket} className="no-print">
+                    <input name="orderId" type="hidden" value={order.id} />
+                    <input name="ticketId" type="hidden" value={ticket.id} />
+                    <SendTicketButton />
+                  </form>
+              ))}
             </article>
           ))}
         </div>
