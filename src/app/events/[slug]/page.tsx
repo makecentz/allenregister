@@ -6,7 +6,7 @@ import { RichText } from "@/components/rich-text";
 import { EventShare } from "@/components/event-share";
 import { TicketCheckout } from "@/components/ticket-checkout";
 import { ResendTickets } from "@/components/resend-tickets";
-import { eventExtras, getPublicEventBySlug, nowMs, runningTimeText, sessionAvailability, sessionEndsAt, venueFor, type EventSession, type PublicEvent } from "@/lib/events";
+import { eventExtras, getPublicEventBySlug, getStaffEventPreview, nowMs, runningTimeText, sessionAvailability, sessionEndsAt, venueFor, type EventSession, type PublicEvent } from "@/lib/events";
 import { eventDateBadge, eventEndDateText, eventTimeText, formatEventWhen } from "@/lib/event-times";
 import { plainText } from "@/lib/rich-text";
 import { createClient } from "@/lib/supabase/server";
@@ -52,7 +52,15 @@ function cssUrl(url: string) {
   return `url("${url.replace(/["\\\n]/g, encodeURIComponent)}")`;
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+type EventPageProps = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ preview?: string | string[] }>;
+};
+
+export async function generateMetadata({ params, searchParams }: EventPageProps): Promise<Metadata> {
+  if ((await searchParams).preview === "1") {
+    return { title: "Event preview", robots: { index: false, follow: false } };
+  }
   const { slug } = await params;
   const event = await getPublicEventBySlug(slug);
   if (!event) return { title: "Event not found" };
@@ -92,9 +100,10 @@ function Icon({ name }: { name: "calendar" | "clock" | "pin" | "ticket" }) {
   );
 }
 
-export default async function EventDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function EventDetailPage({ params, searchParams }: EventPageProps) {
   const { slug } = await params;
-  const event = await getPublicEventBySlug(slug);
+  const preview = (await searchParams).preview === "1";
+  const event = preview ? await getStaffEventPreview(slug) : await getPublicEventBySlug(slug);
   if (!event) notFound();
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
@@ -117,6 +126,12 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
   return (
     <SiteFrame>
       <main className="event-page">
+        {preview && (
+          <div className="event-preview-notice">
+            <span>Staff preview · Shows the last saved changes</span>
+            <Link href={`/admin/events/${event.id}`}>Back to edit event</Link>
+          </div>
+        )}
         <section className={`event-hero${flyer ? " has-flyer" : ""}`}>
           {flyer ? <div aria-hidden="true" className="event-hero-backdrop" style={{ backgroundImage: cssUrl(flyer) }} /> : null}
           <div className="event-hero-inner">
@@ -203,7 +218,11 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
                   ) : null}
                 </ul>
                 <div className="event-hero-actions">
-                  {hasTickets ? (
+                  {hasTickets && preview ? (
+                    <button type="button" className="button button-primary event-cta" disabled>
+                      {price === "Free" ? "Reserve tickets" : "Get tickets"}
+                    </button>
+                  ) : hasTickets ? (
                     <Link className="button button-primary event-cta" href={ticketsHref}>
                       {price === "Free" ? "Reserve tickets" : "Get tickets"}
                     </Link>
@@ -220,7 +239,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
                       Add to calendar
                     </a>
                   ) : null}
-                  <EventShare title={event.title} />
+                  {!preview && <EventShare title={event.title} />}
                 </div>
               </div>
             </div>
@@ -303,7 +322,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
                   ))}
                 </ul>
                 <p className="event-tickets-note">{event.sessions.length} dates · {hasTickets ? `${onSale.length} on sale` : soldOut ? "all sold out" : "not on sale"}</p>
-                {hasTickets ? (
+                {hasTickets && !preview ? (
                   <Link className="button button-primary event-tickets-choose" href={ticketsHref}>
                     Choose a date
                   </Link>
@@ -329,7 +348,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
                   )}
                   {sessionAvailability(session, now) === "sold_out" ? (
                     <p className="event-tickets-note"><strong>Sold out.</strong></p>
-                  ) : sessionEndsAt(session) < now ? null : (
+                  ) : preview || sessionEndsAt(session) < now ? null : (
                     <TicketCheckout next={`/events/${event.slug}`} sessionId={session.id} signedIn={signedIn} tiers={session.ticket_types.filter((tier) => tier.capacity === null || tier.capacity > 0)} />
                   )}
                 </div>
@@ -337,12 +356,15 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
             ) : (
               <p className="event-tickets-note">Ticket options are not available for this event. Contact Allens Lane Art Center for assistance.</p>
             )}
-            {event.sessions.length === 1 ? (
+            {preview && hasTickets && (
+              <p className="event-tickets-note">Booking is disabled in staff preview.</p>
+            )}
+            {!preview && event.sessions.length === 1 ? (
               <Link className="event-tickets-more" href={ticketsHref}>
                 See all dates, pricing &amp; policies →
               </Link>
             ) : null}
-            <ResendTickets />
+            {!preview && <ResendTickets />}
             {hasTickets && !signedIn ? (
               <p className="event-tickets-help">A free account keeps your tickets in one place and lets you show them on your phone at the door.</p>
             ) : null}

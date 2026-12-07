@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { requireStaffPermission } from "@/lib/staff-access";
 
 export type TicketType = { id: string; name: string; description: string | null; price_cents: number; capacity: number | null };
 export type EventSession = { id: string; starts_at: string; doors_open_at: string | null; ends_at: string | null; capacity: number | null; location: string | null; ticket_types: TicketType[] };
@@ -6,7 +7,20 @@ export type PublicEvent = { id: string; slug: string; title: string; audience: s
 
 export async function getPublicEvents() {
   const supabase = await createClient();
-  const { data: events } = await supabase.from("catalog_items").select("id,slug,title,audience,short_description,description,location,image_path,metadata").eq("item_type", "event").eq("status", "published").order("starts_on", { ascending: true, nullsFirst: false });
+  return loadEvents(supabase);
+}
+
+export async function getStaffEventPreview(slug: string) {
+  const { supabase } = await requireStaffPermission("catalog", `/events/${encodeURIComponent(slug)}?preview=1`);
+  return (await loadEvents(supabase, slug))[0] ?? null;
+}
+
+async function loadEvents(supabase: Awaited<ReturnType<typeof createClient>>, previewSlug?: string) {
+  const query = supabase.from("catalog_items").select("id,slug,title,audience,short_description,description,location,image_path,metadata").eq("item_type", "event");
+  const { data: events } = await (previewSlug === undefined
+    ? query.eq("status", "published")
+    : query.eq("slug", previewSlug)
+  ).order("starts_on", { ascending: true, nullsFirst: false });
   const eventIds = (events ?? []).map((event) => event.id);
   if (!eventIds.length) return [] as PublicEvent[];
   const { data: sessions } = await supabase.from("catalog_sessions").select("id,catalog_item_id,starts_at,doors_open_at,ends_at,capacity,location").in("catalog_item_id", eventIds).order("starts_at");
