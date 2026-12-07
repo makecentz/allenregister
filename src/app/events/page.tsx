@@ -66,10 +66,14 @@ export default async function EventsPage() {
           </section>
         ) : (
           <section className="camp-empty">
-            <h2>No events are currently listed.</h2>
+            <h2>No events are listed right now.</h2>
             <p>
-              Contact Allens Lane Art Center for current performance and community event information.
+              Join the Allens Lane mailing list for updates on performances,
+              exhibitions, and community events.
             </p>
+            <Link className="button button-primary" href="/newsletter">
+              Join the mailing list
+            </Link>
           </section>
         )}
       </main>
