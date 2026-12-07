@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { can, type Permission } from "@/lib/permissions";
 import { loadStaffAccess } from "@/lib/staff-access";
 import { createClient } from "@/lib/supabase/server";
+import { taskDates } from "@/lib/staff-tasks";
 
 export const instant = false;
 
@@ -95,6 +96,15 @@ export default async function AdminPage({
       </main>
     );
 
+  const { today: taskToday, weekAhead } = taskDates();
+  const reminders = supabase.from("staff_tasks").select("id", { count: "exact", head: true })
+    .neq("status", "done").or(`responsible.eq.${user.sub},accountable.eq.${user.sub}`);
+  const [{ count: overdueTasks }, { count: upcomingTasks }] = await Promise.all([
+    reminders.lt("due_on", taskToday),
+    supabase.from("staff_tasks").select("id", { count: "exact", head: true })
+      .neq("status", "done").or(`responsible.eq.${user.sub},accountable.eq.${user.sub}`)
+      .gte("due_on", taskToday).lte("due_on", weekAhead),
+  ]);
   const links = DASHBOARD_LINKS.filter((link) => can(access, link.permission));
   const notices = (
     <>
@@ -104,6 +114,12 @@ export default async function AdminPage({
   );
   const linkSection = (
     <section className="dashboard-links">
+      <Link className="dashboard-task-tile" href="/admin/tasks">
+        <strong>Tasks &amp; reminders</strong>
+        <span>{overdueTasks === null || upcomingTasks === null
+          ? "Open the staff task board"
+          : `${overdueTasks} overdue · ${upcomingTasks} due in the next 7 days`}</span>
+      </Link>
       {access.isSuperAdmin ? (
         <Link href="/admin/staff">
           <strong>Admins &amp; permissions</strong>
