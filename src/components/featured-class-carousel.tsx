@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-type Slide = { slug: string; title: string; image: string };
+type Slide = { slug: string; title: string; image: string | null };
 
 export function FeaturedClassCarousel({ slides }: { slides: Slide[] }) {
   const [index, setIndex] = useState(0);
@@ -48,13 +48,14 @@ export function FeaturedClassCarousel({ slides }: { slides: Slide[] }) {
         {slides.map((slide, position) => (
           <article
             aria-hidden={position !== activeIndex}
-            className={position === activeIndex ? "featured-class-slide is-active" : "featured-class-slide"}
+            className={`featured-class-slide${position === activeIndex ? " is-active" : ""}${slide.image ? "" : " class-image-placeholder"}`}
             inert={position !== activeIndex}
             key={slide.slug}
           >
-            {/* Catalog images can come from outside the optimized image host allowlist. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={slide.image} alt="" fetchPriority={position === 0 ? "high" : "auto"} />
+            {slide.image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={slide.image} alt="" fetchPriority={position === 0 ? "high" : "auto"} />
+            )}
             <div className="featured-class-copy">
               <h2>{slide.title}</h2>
               <Link className="button button-primary" href={`/classes/${slide.slug}`}>View class</Link>
