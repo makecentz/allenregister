@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { escapeEmailHtml, sendTransactionalEmail } from "@/lib/email";
 import { formatEventWhen } from "@/lib/event-times";
+import { sessionEndsAt } from "@/lib/events";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const BOX_OFFICE_PAYMENT_METHODS = [
@@ -115,6 +116,7 @@ export async function sendTicketCodesEmail(orderId: string, intro: string, ticke
 }
 
 export type EventDateOption = {
+  eventId: string;
   sessionId: string;
   title: string;
   startsAt: string;
@@ -135,37 +137,45 @@ export type EventDateOption = {
  */
 export async function getUpcomingEventDates(
   supabase: SupabaseClient,
+  { includeUnticketed = false }: { includeUnticketed?: boolean } = {},
 ): Promise<EventDateOption[]> {
-  const since = new Date(Date.now() - 86400000).toISOString();
-  const { data: sessions } = await supabase
+  const now = Date.now();
+  const since = new Date(now - 86400000).toISOString();
+  const query = supabase
     .from("catalog_sessions")
     .select(
-      "id,starts_at,doors_open_at,location,catalog_items!inner(title,status,item_type,location)",
+      "id,catalog_item_id,starts_at,ends_at,doors_open_at,location,catalog_items!inner(title,status,item_type,location)",
     )
     .eq("catalog_items.item_type", "event")
-    .neq("catalog_items.status", "archived")
-    .gte("starts_at", since)
+    .neq("catalog_items.status", "archived");
+  const { data: sessions } = await (includeUnticketed
+    ? query.or(`starts_at.gte.${since},ends_at.gte.${new Date(now).toISOString()}`)
+    : query.gte("starts_at", since))
     .order("starts_at")
     .limit(200);
   const sessionRows = (sessions ?? []) as unknown as {
     id: string;
+    catalog_item_id: string;
     starts_at: string;
+    ends_at: string | null;
     doors_open_at: string | null;
     location: string | null;
     catalog_items: { title: string; status: string; location: string | null };
   }[];
-  if (!sessionRows.length) return [];
+  const eligible = includeUnticketed ? sessionRows.filter((session) => sessionEndsAt(session) >= now) : sessionRows;
+  if (!eligible.length) return [];
   const { data: types } = await supabase
     .from("ticket_types")
     .select("id,event_session_id,name,price_cents,capacity")
     .in(
       "event_session_id",
-      sessionRows.map((session) => session.id),
+      eligible.map((session) => session.id),
     )
     .eq("is_active", true)
     .order("sort_order");
-  return sessionRows
+  return eligible
     .map((session) => ({
+      eventId: session.catalog_item_id,
       sessionId: session.id,
       title: session.catalog_items.title,
       startsAt: session.starts_at,
@@ -181,5 +191,5 @@ export async function getUpcomingEventDates(
           capacity,
         })),
     }))
-    .filter((session) => session.ticketTypes.length);
+    .filter((session) => includeUnticketed || session.ticketTypes.length);
 }

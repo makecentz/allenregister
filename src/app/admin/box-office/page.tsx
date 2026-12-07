@@ -10,6 +10,7 @@ import {
 } from "@/lib/box-office";
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/staff-access";
+import { can } from "@/lib/permissions";
 import { formatEventWhen } from "@/lib/event-times";
 
 export const instant = false;
@@ -38,10 +39,11 @@ export default async function BoxOfficePage({
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) redirect("/login?next=/admin/box-office");
-  await requirePagePermission(supabase, claims.claims.sub, "box_office");
+  const access = await requirePagePermission(supabase, claims.claims.sub, "box_office");
 
-  const dates = await getUpcomingEventDates(supabase);
-  const selected = dates.find((date) => date.sessionId === selectedSessionId);
+  const dates = await getUpcomingEventDates(supabase, { includeUnticketed: true });
+  const selected = dates.find((date) => date.sessionId === selectedSessionId) ??
+    dates.find((date) => date.status === "published") ?? dates[0];
 
   const { data: recent } = await supabase
     .from("ticket_orders")
@@ -106,6 +108,7 @@ export default async function BoxOfficePage({
                 {date.title} ·{" "}
                 {formatEventWhen({ starts_at: date.startsAt, doors_open_at: date.doorsOpenAt })}
                 {date.status !== "published" ? " (not published)" : ""}
+                {!date.ticketTypes.length ? " (no active ticket tiers)" : ""}
               </option>
             ))}
           </select>
@@ -114,11 +117,20 @@ export default async function BoxOfficePage({
       </form>
       {!dates.length ? (
         <p className="admin-empty">
-          There are no upcoming events with ticket types on sale.
+          There are no upcoming events to select.
         </p>
       ) : null}
 
-      {selected ? (
+      {selected && !selected.ticketTypes.length && (
+        <section className="admin-empty">
+          <h2>{selected.title}</h2>
+          <p>This event is selectable, but it needs an active ticket tier before staff can sell tickets.</p>
+          {can(access, "catalog") && (
+            <Link className="button" href={`/admin/events/${selected.eventId}`}>Edit event ticket tiers</Link>
+          )}
+        </section>
+      )}
+      {selected && selected.ticketTypes.length > 0 ? (
         <form action={sellBoxOfficeTickets} className="admin-form box-office-form">
           <input name="sessionId" type="hidden" value={selected.sessionId} />
           <h2>
