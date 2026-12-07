@@ -32,14 +32,15 @@ const DASHBOARD_LINKS: {
   title: string;
   description: string;
   permission: Permission | readonly Permission[];
+  pro?: boolean;
 }[] = [
   { href: "/admin/classes", title: "Classes", description: "Manage course catalog and schedules", permission: "catalog" },
   { href: "/admin/camp", title: "Summer camp", description: "Manage camp sessions and capacity", permission: "catalog" },
-  { href: "/admin/events", title: "Events", description: "Create productions and ticket tiers", permission: "catalog" },
+  { href: "/admin/events", title: "Events", description: "Create productions and ticket tiers", permission: "catalog", pro: true },
   { href: "/admin/ticket-orders", title: "Ticket orders", description: "Review sales and attendance", permission: "orders" },
   { href: "/admin/box-office", title: "Box office", description: "Sell tickets in person and exchange tickets", permission: "box_office" },
   { href: "/admin/account-credit", title: "Account credit", description: "Turn unused classes into household credit", permission: "account_credit" },
-  { href: "/admin/mailer", title: "Allens Lane Mailer", description: "Newsletters, automations and the mailing list", permission: "mailer" },
+  { href: "/admin/mailer", title: "Allens Lane Mailer", description: "Newsletters, automations and the mailing list", permission: "mailer", pro: true },
   { href: "/admin/check-in", title: "Check-in", description: "Scan or enter ticket codes", permission: "check_in" },
   { href: "/admin/attendance", title: "Attendance", description: "Track class and camp participation", permission: "attendance" },
   { href: "/admin/waitlist", title: "Waitlists", description: "Offer and manage program spaces", permission: "waitlist" },
@@ -111,6 +112,7 @@ export default async function AdminPage({
       ) : null}
       {links.map((link) => (
         <Link href={link.href} key={link.href}>
+          {link.pro && <span className="dashboard-pro-banner">Pro feature</span>}
           <strong>{link.title}</strong>
           <span>{link.description}</span>
         </Link>
