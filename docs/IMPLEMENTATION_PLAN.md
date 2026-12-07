@@ -37,7 +37,7 @@ Build one Allens Lane Art Center account and checkout experience for classes, su
 
 ### Phase 5 — native ticketing
 
-**Output:** productions, seasons, venues, performances, tickets, box office, QR tickets, check-in, refunds/exchanges, and event reporting. This phase replaces On The Stage.
+**Output:** productions, seasons, venues, performances, tickets, box office, QR tickets, check-in, refunds/exchanges, and event reporting.
 
 ### Phase 6 — migration and launch
 
