@@ -332,11 +332,6 @@ export default async function AdminPage({
           <Link className="admin-home" href="/">
             View website
           </Link>
-          {can(access, ["catalog", "products"]) ? (
-            <Link className="button button-primary" href="/admin/catalog/new">
-              Add offering
-            </Link>
-          ) : null}
         </div>
       </header>
       <p className="admin-page-intro">

@@ -101,8 +101,13 @@ function useCart() {
 export function CartLink() {
   const { count } = useCart();
   return (
-    <Link className="cart-link" href="/cart">
-      Cart{count ? ` (${count})` : ""}
+    <Link aria-label={count ? `Cart, ${count} ${count === 1 ? "item" : "items"}` : "Cart"} className="cart-link" href="/cart">
+      <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2 3h2l2.5 11.5a2 2 0 0 0 2 1.5h9.7a2 2 0 0 0 2-1.6L22 7H5" />
+        <circle cx="9" cy="20" r="1.25" />
+        <circle cx="18" cy="20" r="1.25" />
+      </svg>
+      {count > 0 && <span aria-hidden="true" className="cart-count">{count}</span>}
     </Link>
   );
 }

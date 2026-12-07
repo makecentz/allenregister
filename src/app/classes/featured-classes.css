@@ -25,6 +25,7 @@
 @media(prefers-reduced-motion:reduce){.featured-class-slide{transition:none}}
 .class-filters{align-items:center;justify-content:space-between}
 .class-program-options{display:flex;flex-wrap:wrap;gap:.65rem}
+.class-program-options .filter-pill{align-items:center;display:inline-flex;font-size:.85rem;min-height:32px;padding:.35rem .72rem}
 .class-search{align-items:end;display:flex;flex:1 1 33rem;flex-wrap:wrap;gap:.5rem;min-width:0;max-width:46rem;margin-left:auto}
 .class-search :is(input,select){background:#fff;border:1px solid #bfb5ab;color:inherit;font:inherit;min-height:44px;min-width:0;padding:.6rem .75rem}
 .class-search input[type="search"]{flex:1 1 10rem}
