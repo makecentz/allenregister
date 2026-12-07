@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { can, type Permission } from "@/lib/permissions";
 import { loadStaffAccess } from "@/lib/staff-access";
 import { createClient } from "@/lib/supabase/server";
-import { taskDates } from "@/lib/staff-tasks";
+import { taskDates, TASK_STATUSES } from "@/lib/staff-tasks";
 
 export const instant = false;
 
@@ -97,14 +97,42 @@ export default async function AdminPage({
     );
 
   const { today: taskToday, weekAhead } = taskDates();
-  const reminders = supabase.from("staff_tasks").select("id", { count: "exact", head: true })
-    .neq("status", "done").or(`responsible.eq.${user.sub},accountable.eq.${user.sub}`);
-  const [{ count: overdueTasks }, { count: upcomingTasks }] = await Promise.all([
-    reminders.lt("due_on", taskToday),
-    supabase.from("staff_tasks").select("id", { count: "exact", head: true })
-      .neq("status", "done").or(`responsible.eq.${user.sub},accountable.eq.${user.sub}`)
-      .gte("due_on", taskToday).lte("due_on", weekAhead),
+  const staffAssignments = `responsible.eq.${user.sub},accountable.eq.${user.sub}`;
+  const reminderCount = () => supabase.from("staff_tasks").select("id", { count: "exact", head: true })
+    .neq("status", "done").or(staffAssignments);
+  const [{ count: overdueTasks }, { count: upcomingTasks }, dailyTasks] = await Promise.all([
+    reminderCount().lt("due_on", taskToday),
+    reminderCount().gte("due_on", taskToday).lte("due_on", weekAhead),
+    supabase.from("staff_tasks").select("id,title,status,due_on")
+      .neq("status", "done").or(staffAssignments).lte("due_on", taskToday)
+      .order("due_on").order("title").order("id").limit(5),
   ]);
+  const tasksAtAGlance = (
+    <section className="dashboard-daily-tasks" aria-labelledby="dashboard-daily-tasks-title">
+      <div className="dashboard-daily-tasks-heading">
+        <div>
+          <h2 id="dashboard-daily-tasks-title">Tasks at a glance</h2>
+          <p>Overdue tasks and tasks due today that you lead.</p>
+        </div>
+        <Link className="button" href="/admin/tasks?view=mine">See more tasks</Link>
+      </div>
+      {dailyTasks.error ? (
+        <p role="alert">Today’s tasks couldn’t load.</p>
+      ) : dailyTasks.data?.length ? (
+        <ul>
+          {dailyTasks.data.map((task) => (
+            <li key={task.id}>
+              <Link href={`/admin/tasks?view=mine#task-${task.id}`}>{task.title}</Link>
+              <span>{TASK_STATUSES[task.status as keyof typeof TASK_STATUSES]}</span>
+              <time dateTime={task.due_on} data-overdue={task.due_on < taskToday || undefined}>
+                {task.due_on < taskToday ? "Overdue" : "Due today"}
+              </time>
+            </li>
+          ))}
+        </ul>
+      ) : <p>You have no overdue tasks or tasks due today.</p>}
+    </section>
+  );
   const links = DASHBOARD_LINKS.filter((link) => can(access, link.permission));
   const notices = (
     <>
@@ -158,6 +186,7 @@ export default async function AdminPage({
             : "Your admin account does not have any permissions yet. Ask the super user to choose what you can do."}
         </p>
         {notices}
+        {tasksAtAGlance}
         {linkSection}
       </main>
     );
@@ -352,6 +381,7 @@ export default async function AdminPage({
           </small>
         </article>
       </section>
+      {tasksAtAGlance}
       <section className="dashboard-grid">
         <article className="dashboard-panel dashboard-chart">
           <div>

@@ -104,7 +104,7 @@ export default async function StaffTasksPage({
               task.due_on <= weekAhead ? "Due within 7 days" : "";
             const canEdit = access.isSuperAdmin || [task.created_by, task.responsible, task.accountable].includes(userId);
             return (
-              <article className="staff-task" key={task.id}>
+              <article className="staff-task" id={`task-${task.id}`} key={task.id}>
                 <header><h2>{task.title}</h2><span>{TASK_STATUSES[task.status]}</span></header>
                 <p className="staff-task-due">
                   <time dateTime={task.due_on}>{dateLabel.format(new Date(`${task.due_on}T00:00:00Z`))}</time>
