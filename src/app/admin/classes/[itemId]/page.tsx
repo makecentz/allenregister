@@ -16,7 +16,7 @@ export default async function EditClassPage({ params, searchParams }: { params: 
   if (!user) redirect(`/login?next=/admin/classes/${itemId}`);
   await requirePagePermission(supabase, user.sub, "catalog");
   const [{ data: item }, { data: categories }, { data: links }] = await Promise.all([
-    supabase.from("catalog_items").select("id,title,status,short_description,description,audience,starts_on,ends_on,location,capacity,price_cents,metadata").eq("id", itemId).eq("item_type", "class").maybeSingle(),
+    supabase.from("catalog_items").select("id,title,status,short_description,description,audience,starts_on,ends_on,location,capacity,price_cents,image_path,metadata").eq("id", itemId).eq("item_type", "class").maybeSingle(),
     supabase.from("catalog_categories").select("id,name,category_type").eq("is_active", true).order("sort_order"),
     supabase.from("catalog_item_categories").select("category_id").eq("catalog_item_id", itemId),
   ]);
