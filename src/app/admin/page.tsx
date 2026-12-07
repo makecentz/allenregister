@@ -124,7 +124,7 @@ export default async function AdminPage({
             <li key={task.id}>
               <Link href={`/admin/tasks?view=mine#task-${task.id}`}>{task.title}</Link>
               <span>{TASK_STATUSES[task.status as keyof typeof TASK_STATUSES]}</span>
-              <time dateTime={task.due_on} data-overdue={task.due_on < taskToday || undefined}>
+              <time dateTime={task.due_on}>
                 {task.due_on < taskToday ? "Overdue" : "Due today"}
               </time>
             </li>
