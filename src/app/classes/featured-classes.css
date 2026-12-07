@@ -9,8 +9,11 @@
 .featured-class-slide::after{background:linear-gradient(180deg,rgba(18,12,24,.22),rgba(18,12,24,.88));content:""}
 .featured-class-copy{color:#fff;padding:clamp(1rem,3vw,2rem)}
 .featured-class-copy h2{font-size:clamp(1.35rem,2.7vw,2.6rem);letter-spacing:-.035em;line-height:1.08;margin:0 0 .85rem;overflow-wrap:anywhere;text-wrap:balance}
-.featured-class-controls{align-items:center;display:flex;flex-wrap:wrap;gap:.35rem .85rem;justify-content:flex-end;margin-top:.4rem}
+.featured-class-controls{align-items:center;display:flex;flex-wrap:wrap;gap:.35rem .85rem;justify-content:center;margin-top:.4rem}
 .featured-class-controls button{background:transparent;border:0;color:inherit;cursor:pointer;font:inherit;min-height:44px;padding:0 .3rem;text-decoration:underline;text-underline-offset:.2em}
-.featured-class-controls span{font-variant-numeric:tabular-nums}
+.featured-class-dots{display:flex;flex-wrap:wrap;justify-content:center}
+.featured-class-dots button{display:grid;place-items:center;width:44px;padding:0}
+.featured-class-dots button::before{border:1px solid currentColor;border-radius:50%;content:"";height:9px;width:9px}
+.featured-class-dots button[aria-current="true"]::before{background:currentColor}
 @media(max-width:760px){.class-page-intro.has-featured{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.featured-class-slide{transition:none}}

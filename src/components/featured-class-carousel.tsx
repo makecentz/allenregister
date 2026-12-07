@@ -27,9 +27,9 @@ export function FeaturedClassCarousel({ slides }: { slides: Slide[] }) {
     return () => window.clearInterval(timer);
   }, [count, playing, hovered, focused]);
 
-  function move(direction: number) {
+  function selectSlide(position: number) {
     setPlaying(false);
-    setIndex((current) => (current + direction + count) % count);
+    setIndex(position);
   }
 
   return (
@@ -64,9 +64,17 @@ export function FeaturedClassCarousel({ slides }: { slides: Slide[] }) {
       </div>
       {count > 1 && (
         <div className="featured-class-controls">
-          <button type="button" onClick={() => move(-1)}>Previous</button>
-          <span aria-label={`Slide ${activeIndex + 1} of ${count}`}>{activeIndex + 1} / {count}</span>
-          <button type="button" onClick={() => move(1)}>Next</button>
+          <div className="featured-class-dots" role="group" aria-label="Choose a featured class">
+            {slides.map((slide, position) => (
+              <button
+                key={slide.slug}
+                type="button"
+                aria-label={`Show ${slide.title}`}
+                aria-current={position === activeIndex ? "true" : undefined}
+                onClick={() => selectSlide(position)}
+              />
+            ))}
+          </div>
           <button type="button" onClick={() => setPlaying(!playing)}>{playing ? "Pause" : "Play"}</button>
         </div>
       )}
