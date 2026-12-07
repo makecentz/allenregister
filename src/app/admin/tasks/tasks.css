@@ -13,3 +13,9 @@
 .staff-task-raci div{background:var(--cream);padding:.75rem}
 .staff-task-raci dt{font-weight:800}
 .staff-task-raci dd{margin:0}
+.staff-task-attachments{margin-top:1rem}
+.staff-task-attachments form{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem;margin-top:.7rem}
+.staff-task-attachments label{display:grid;gap:.3rem;font-weight:700;min-width:0}
+.staff-task-attachments input{max-width:100%}
+.staff-task-attachments label span{font-weight:400}
+.task-attachment-download{cursor:pointer;background:none;border:0;color:inherit;font:inherit;text-align:left;text-decoration:underline;overflow-wrap:anywhere}
