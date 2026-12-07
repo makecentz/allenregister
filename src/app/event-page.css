@@ -1,4 +1,16 @@
 /* Public event page: flyer-led hero, details, tickets. */
+.featured-event{background:var(--cream);display:grid;margin-block:2rem 3rem}
+.featured-event.has-artwork{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
+.featured-event-artwork{background:var(--purple);display:grid;place-items:center;padding:clamp(1rem,3vw,2rem)}
+.featured-event-artwork img{display:block;width:100%;max-height:34rem;object-fit:contain}
+.featured-event-copy{align-self:center;padding:clamp(1.5rem,5vw,4rem);min-width:0}
+.featured-event-copy h2{font-size:clamp(2rem,4.5vw,4rem);line-height:1.04;letter-spacing:-.035em;margin:0 0 1rem;text-wrap:balance;overflow-wrap:anywhere}
+.featured-event-copy p{margin:0 0 .75rem;max-width:55ch}
+.featured-event-copy .featured-event-date{font-weight:800}
+.featured-event-copy .button{margin-top:.75rem}
+.other-events-heading{margin:0 0 1rem}
+.event-list .event-details h3{font-size:clamp(1.25rem,2.5vw,2rem);font-weight:700;margin:.25rem 0}
+@media(max-width:700px){.featured-event.has-artwork{grid-template-columns:minmax(0,1fr)}.featured-event-artwork img{max-height:24rem}}
 .admin-event-preview-actions,.event-preview-notice{align-items:center;display:flex;flex-wrap:wrap;gap:.75rem}
 .event-preview-notice{background:var(--cream);justify-content:space-between;padding:.75rem clamp(1rem,4vw,2rem)}
 .event-preview-notice a{text-decoration:underline}
