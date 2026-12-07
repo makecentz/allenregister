@@ -135,6 +135,29 @@ export async function sellBoxOfficeTickets(formData: FormData) {
   redirect(checkoutUrl);
 }
 
+export async function resendCustomerTicket(formData: FormData) {
+  const orderId = text(formData, "orderId");
+  const ticketId = text(formData, "ticketId");
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  if (!uuid.test(orderId) || !uuid.test(ticketId)) redirect("/admin/ticket-orders");
+  const back = `/admin/ticket-orders/${orderId}`;
+  const { supabase } = await requireStaffPermission(["orders", "box_office"], back);
+  const { data: ticket } = await supabase.from("tickets").select("id")
+    .eq("id", ticketId).eq("ticket_order_id", orderId).eq("status", "issued").maybeSingle();
+  if (!ticket) redirect(errorUrl(back, "This ticket is no longer available to email."));
+
+  const result = await sendTicketCodesEmail(
+    orderId,
+    "Here is a replacement copy of your Allens Lane ticket. Your original ticket code still works.",
+    ticketId,
+  ).catch(() => "failed");
+
+  if (result === "sent") redirect(`${back}?message=Ticket+sent+to+the+customer+email+on+file.`);
+  if (result === "missing_email") redirect(errorUrl(back, "This order has no customer email on file."));
+  if (result === "unavailable") redirect(errorUrl(back, "This ticket is no longer available to email."));
+  redirect(errorUrl(back, "The ticket email could not be sent. Please try again."));
+}
+
 export async function cancelPendingBoxOfficeOrder(formData: FormData) {
   const orderId = text(formData, "orderId");
   const back = `/admin/ticket-orders/${orderId}`;

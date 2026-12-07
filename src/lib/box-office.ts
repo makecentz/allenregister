@@ -69,29 +69,33 @@ type TicketEmailRow = {
  * Emails the ticket codes on an order to its buyer. Used for box office sales
  * and exchanges, where the buyer may not have an Allens Lane account.
  */
-export async function sendTicketCodesEmail(orderId: string, intro: string) {
+export async function sendTicketCodesEmail(orderId: string, intro: string, ticketId?: string) {
   const admin = createAdminClient();
   const { data: order } = await admin
     .from("ticket_orders")
-    .select("id,buyer_email,account_id")
+    .select("id,buyer_email,account_id,status,staff_note")
     .eq("id", orderId)
     .maybeSingle();
-  if (!order) return;
+  if (!order || (ticketId && (order.status !== "paid" || /^demo\b/i.test(order.staff_note ?? "")))) {
+    return "unavailable";
+  }
   let to: string | null = order.buyer_email;
   if (!to && order.account_id) {
     const { data } = await admin.auth.admin.getUserById(order.account_id);
     to = data.user?.email ?? null;
   }
-  if (!to) return;
-  const { data: tickets } = await admin
+  if (!to) return "missing_email";
+  const query = admin
     .from("tickets")
     .select(
       "ticket_code,ticket_types(name,catalog_sessions(starts_at,doors_open_at,ends_at,location,catalog_items(title)))",
     )
     .eq("ticket_order_id", orderId)
     .eq("status", "issued");
+  const { data: tickets, error } = await (ticketId ? query.eq("id", ticketId) : query);
+  if (error) return "unavailable";
   const rows = (tickets ?? []) as unknown as TicketEmailRow[];
-  if (!rows.length) return;
+  if (!rows.length) return "unavailable";
   const first = rows[0].ticket_types?.catalog_sessions;
   const title = first?.catalog_items?.title ?? "Allens Lane event";
   const when = formatEventWhen(first ?? {}, "full");
@@ -101,12 +105,13 @@ export async function sendTicketCodesEmail(orderId: string, intro: string) {
   );
   const footer =
     "Show these ticket codes at the door. Each code admits one person.";
-  await sendTransactionalEmail({
+  const result = await sendTransactionalEmail({
     to,
-    subject: `Your tickets for ${title}`,
+    subject: `Your ${ticketId ? "ticket" : "tickets"} for ${title}`,
     html: `<p>${escapeEmailHtml(intro)}</p><p><strong>${escapeEmailHtml(title)}</strong><br>${escapeEmailHtml(when)}<br>${escapeEmailHtml(where)}</p><ul>${lines.map((line) => `<li>${escapeEmailHtml(line)}</li>`).join("")}</ul><p>${escapeEmailHtml(footer)}</p>`,
     text: `${intro}\n\n${title}\n${when}\n${where}\n\n${lines.join("\n")}\n\n${footer}`,
   });
+  return result.delivered ? "sent" : "failed";
 }
 
 export type EventDateOption = {
