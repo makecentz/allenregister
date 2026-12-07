@@ -14,6 +14,12 @@ const programs: { key: Program; label: string }[] = [
   { key: "ceramics", label: "Ceramics" },
 ];
 
+const carouselArtwork: Record<string, string> = {
+  "canvas-class-680": "/class-carousel/ceramic-open-studio.webp",
+  "canvas-class-679": "/class-carousel/ceramics-handbuilding.webp",
+  "canvas-class-681": "/class-carousel/figure-drawing.webp",
+};
+
 const isYouth = (audience: string) => /youth|teen|kid|child/i.test(audience);
 const isCeramics = (medium: string, courseCode?: string | null) =>
   /ceramic|pottery|clay|wheel/i.test(medium) || /-CER-/i.test(courseCode ?? "");
@@ -87,7 +93,8 @@ export default async function ClassesPage({
     .map((item) => ({
       slug: item.slug,
       title: item.title,
-      image: item.image_path || "https://alnimages.artcentercanvas.com/library/system/27W-ADT-0002_632_2_95896.jpeg",
+      image: item.image_path || carouselArtwork[item.slug] ||
+        "https://alnimages.artcentercanvas.com/library/system/27W-ADT-0002_632_2_95896.jpeg",
     }));
   const allItems = publishedClasses.length
     ? publishedClasses.map((item) => {
