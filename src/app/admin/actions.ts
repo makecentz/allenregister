@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { escapeEmailHtml, sendTransactionalEmail } from "@/lib/email";
 import { parseEventTimes } from "@/lib/event-times";
+import { sessionEndsAt } from "@/lib/events";
 import { parseTierField, planTierSync, type ParsedTier } from "@/lib/ticket-tiers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Permission } from "@/lib/permissions";
@@ -545,6 +546,27 @@ export async function createEvent(formData: FormData) {
   revalidatePath("/events");
   revalidatePath("/admin");
   redirect("/admin/events?message=Event+created");
+}
+
+export async function featureEvent(formData: FormData) {
+  const itemId = text(formData, "itemId");
+  if (!itemId) redirect("/admin/events");
+  const editPath = `/admin/events/${encodeURIComponent(itemId)}`;
+  const supabase = await requireStaff(editPath, "catalog");
+  const { data: item } = await supabase.from("catalog_items").select("metadata,catalog_sessions(starts_at,ends_at)")
+    .eq("id", itemId).eq("item_type", "event").eq("status", "published").maybeSingle();
+  if (!item) redirect(`${editPath}?error=Publish+the+event+before+featuring+it.`);
+  if (!item.catalog_sessions.some((session) => sessionEndsAt(session) >= Date.now())) {
+    redirect(`${editPath}?error=Only+upcoming+events+can+be+featured.`);
+  }
+
+  const { data: updated, error } = await supabase.from("catalog_items")
+    .update({ metadata: { ...item.metadata, featured_at: new Date().toISOString() } })
+    .eq("id", itemId).eq("item_type", "event").eq("status", "published")
+    .select("id").maybeSingle();
+  if (error || !updated) redirect(`${editPath}?error=Unable+to+feature+this+event.`);
+  revalidatePath("/events");
+  redirect(`${editPath}?featured=1`);
 }
 
 export async function updateEvent(formData: FormData) {

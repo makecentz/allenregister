@@ -47,6 +47,24 @@ export function sessionEndsAt(session: Pick<EventSession, "starts_at" | "ends_at
   return session.ends_at ? new Date(session.ends_at).getTime() : new Date(session.starts_at).getTime() + 4 * 60 * 60 * 1000;
 }
 
+export function pickFeaturedEvent(events: PublicEvent[], now: number) {
+  const upcoming = events.flatMap((event) => {
+    const session = event.sessions.find((date) => sessionEndsAt(date) >= now);
+    if (!session) return [];
+    const selectedAt = event.metadata?.featured_at;
+    return [{
+      event,
+      session,
+      priority: typeof selectedAt === "string" ? Date.parse(selectedAt) || 0 : 0,
+    }];
+  });
+  upcoming.sort((a, b) =>
+    b.priority - a.priority ||
+    Date.parse(a.session.starts_at) - Date.parse(b.session.starts_at),
+  );
+  return upcoming[0] ?? null;
+}
+
 /**
  * Ticket availability for one date. Ticket type capacity counts down as
  * tickets sell, so it is the number left; null means unlimited.
