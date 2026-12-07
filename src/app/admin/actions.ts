@@ -144,6 +144,7 @@ function classPayload(
     short_description: text(formData, "summary") || null,
     description: text(formData, "description") || null,
     audience: text(formData, "audience") || null,
+    image_path: catalogImageUrl(formData),
     starts_on: text(formData, "startsOn") || null,
     ends_on: text(formData, "endsOn") || null,
     location: text(formData, "location") || null,
@@ -154,6 +155,7 @@ function classPayload(
     metadata: {
       ...existingMetadata,
       course_code: text(formData, "courseCode") || null,
+      featured_class: formData.get("featuredClass") === "yes",
       instructor: text(formData, "instructor") || null,
       schedule_text: text(formData, "scheduleText") || null,
       time_text: text(formData, "timeText") || null,
@@ -366,8 +368,8 @@ export async function updateProduct(formData: FormData) {
   redirect("/admin/products?message=Product+updated");
 }
 
-/** Flyer URL from the event form's uploader; only https links are kept. */
-function eventImageUrl(formData: FormData) {
+/** Catalog artwork must use HTTPS. */
+function catalogImageUrl(formData: FormData) {
   const value = text(formData, "imageUrl");
   try {
     return value && new URL(value).protocol === "https:" ? value : null;
@@ -414,7 +416,7 @@ function eventPayload(
       starts_on: times.startsOn,
       ends_on: times.endsOn,
       location: text(formData, "location") || null,
-      image_path: eventImageUrl(formData),
+      image_path: catalogImageUrl(formData),
       capacity,
       price_cents: Math.min(...tiers.map((tier) => tier.price_cents)),
       requires_registration: false,

@@ -1,6 +1,8 @@
 import { SiteFrame } from "@/components/site-frame";
+import { FeaturedClassCarousel } from "@/components/featured-class-carousel";
 import { formatPrice, getPublishedCatalogItems } from "@/lib/catalog";
 import Link from "next/link";
+import "./featured-classes.css";
 
 export const instant = false;
 
@@ -78,6 +80,15 @@ export default async function ClassesPage({
     (option) => option.key === requested?.toLowerCase(),
   )?.key;
   const publishedClasses = await getPublishedCatalogItems("class");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const current = publishedClasses.filter((item) => (item.ends_on ?? item.starts_on ?? today) >= today);
+  const featured = current.filter((item) => item.metadata?.featured_class === true);
+  const slides = (featured.length ? featured : current.filter((item) => item.metadata?.featured_class !== false).slice(0, 3))
+    .map((item) => ({
+      slug: item.slug,
+      title: item.title,
+      image: item.image_path || "https://alnimages.artcentercanvas.com/library/system/27W-ADT-0002_632_2_95896.jpeg",
+    }));
   const allItems = publishedClasses.length
     ? publishedClasses.map((item) => {
         const metadata = item.metadata as {
@@ -139,6 +150,7 @@ export default async function ClassesPage({
   return (
     <SiteFrame>
       <main className="catalog-page">
+        <div className={`class-page-intro${slides.length ? " has-featured" : ""}`}>
         <section className="catalog-intro">
           <p className="eyebrow">Registration</p>
           <h1>Classes for every maker.</h1>
@@ -147,6 +159,8 @@ export default async function ClassesPage({
             curiosity.
           </p>
         </section>
+        {slides.length > 0 && <FeaturedClassCarousel slides={slides} />}
+        </div>
         <section className="catalog-tools class-filters" aria-label="Class filters">
           <Link
             aria-current={program ? undefined : "page"}
