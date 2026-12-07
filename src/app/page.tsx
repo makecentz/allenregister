@@ -1,12 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { SiteFrame } from "@/components/site-frame";
+import { CAMP_ARTWORK } from "@/lib/camp-artwork";
 
 const library = "https://alnimages.artcentercanvas.com/library/";
 
 const pathways = [
   { title: "Classes", detail: "For youth, teens, and adults.", href: "/classes", image: `${library}system/27W-ADT-0002_632_2_95896.jpeg` },
-  { title: "Summer Camp", detail: "Creative weeks made for kids.", href: "/camp", image: `${library}system/27W-ADT-0001_631_1_57479.jpeg` },
+  { title: "Summer Camp", detail: "Creative weeks made for kids.", href: "/camp", image: CAMP_ARTWORK },
   { title: "Events", detail: "Performances, exhibits, and more.", href: "/events", image: `${library}system/27W-5-0035_665_1_08039.jpeg` },
   { title: "Shop", detail: "Supplies and Allens Lane goods.", href: "/shop", image: `${library}ALAC-sweatshirtfv_1.png` },
   { title: "Membership", detail: "Join and support Allens Lane.", href: "/memberships", image: `${library}system_MCAT_2.jpg` },
