@@ -13,6 +13,7 @@ import {
   type CamperProfileRow,
 } from "@/lib/camp";
 import { createClient } from "@/lib/supabase/server";
+import { CAMP_ARTWORK } from "@/lib/camp-artwork";
 import "./camp.css";
 
 export const instant = false;
@@ -43,6 +44,8 @@ export default async function CampPage({
       waitlistOnly: metadata.availability === "waitlist",
     };
   });
+  const [featuredCamp] = camps;
+  const [featuredWeek, ...otherWeeks] = weeks;
 
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
@@ -96,12 +99,34 @@ export default async function CampPage({
             Allens Lane Summer Art Camp is a creative experience for campers
             ages 5–12, with fresh workshops, mediums, and themes each week.
           </p>
-          {weeks.length ? (
-            <a className="button button-primary" href="#register">
-              Register a camper
-            </a>
-          ) : null}
         </section>
+        {featuredCamp && featuredWeek && (
+          <section aria-label="Featured camp" className="featured-event has-artwork camp-feature">
+            <div className="featured-event-artwork">
+              {/* Camp artwork can be hosted on the Allens Lane website or uploaded by staff. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img alt="" src={featuredCamp.image_path || CAMP_ARTWORK} fetchPriority="high" />
+            </div>
+            <div className="featured-event-copy">
+              <h2>{featuredWeek.title}</h2>
+              {featuredWeek.schedule && <p className="featured-event-date">{featuredWeek.schedule}</p>}
+              {featuredWeek.ageRange && <p>{featuredWeek.ageRange}</p>}
+              {featuredCamp.short_description && <p>{featuredCamp.short_description}</p>}
+              <p><strong>{featuredWeek.waitlistOnly ? "Waitlist" : formatPrice(featuredWeek.priceCents)}</strong></p>
+              <div className="camp-feature-actions">
+                <Link
+                  className="button button-primary"
+                  href={featuredWeek.waitlistOnly ? `/waitlist/${featuredWeek.id}` : `/camp?week=${featuredWeek.id}#register`}
+                >
+                  {featuredWeek.waitlistOnly ? "Join the waitlist" : "Register a camper"}
+                </Link>
+                <Link className="button button-secondary" href={`/camp/${featuredWeek.slug}`}>
+                  Camp details
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
         <section className="camp-overview">
           <div>
             <strong>Camp day</strong>
@@ -118,15 +143,15 @@ export default async function CampPage({
         </section>
         {weeks.length ? (
           <>
-            <section className="camp-week-list" aria-label="Camp weeks">
-              {weeks.map((week) => (
+            {otherWeeks.length > 0 && <section className="camp-week-list" aria-label="Other camp listings">
+              {otherWeeks.map((week) => (
                 <Link href={`/camp/${week.slug}`} key={week.id}>
                   <strong>{week.title}</strong>
                   <span>{[week.schedule, week.ageRange].filter(Boolean).join(" · ")}</span>
                   <b>{week.waitlistOnly ? "Waitlist" : formatPrice(week.priceCents)}</b>
                 </Link>
               ))}
-            </section>
+            </section>}
             <section className="camp-register" id="register">
               <div className="camp-register-intro">
                 <p className="eyebrow">Camp registration</p>

@@ -1,5 +1,8 @@
-.catalog-intro > .button {
-  margin-top: 1.25rem;
+.camp-feature-actions {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
 }
 .camp-week-list {
   display: grid;
