@@ -1,4 +1,7 @@
 /* Public event page: flyer-led hero, details, tickets. */
+.admin-event-preview-actions,.event-preview-notice{align-items:center;display:flex;flex-wrap:wrap;gap:.75rem}
+.event-preview-notice{background:var(--cream);justify-content:space-between;padding:.75rem clamp(1rem,4vw,2rem)}
+.event-preview-notice a{text-decoration:underline}
 .event-list-content{align-items:center;display:flex;flex-wrap:wrap;gap:1rem;min-width:0}
 .event-list-content .event-details{flex:1 1 11rem;min-width:0}
 .event-list-artwork{display:block;flex:0 0 clamp(85px,15vw,135px)}
