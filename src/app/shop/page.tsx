@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SiteFrame } from "@/components/site-frame";
 import { formatPrice, getPublishedCatalogItems } from "@/lib/catalog";
 import { CartAddButton } from "@/components/cart";
+import { ProductArtwork } from "@/components/product-artwork";
 
 export const instant = false;
 
@@ -68,13 +69,8 @@ export default async function ShopPage({
                   <Link
                     href={`/shop/${product.slug}`}
                     className={`product-image ${colors[index % colors.length]}`}
-                    style={
-                      product.image_path
-                        ? { backgroundImage: `url("${product.image_path}")` }
-                        : undefined
-                    }
                   >
-                    <span>{product.audience ?? "Shop"}</span>
+                    <ProductArtwork product={product} />
                   </Link>
                   <p className="eyebrow">{product.audience ?? "Shop"}</p>
                   <h2>
