@@ -4,6 +4,7 @@ import { CartAddButton } from "@/components/cart";
 import { SiteFrame } from "@/components/site-frame";
 import { formatPrice, getPublishedClassBySlug } from "@/lib/catalog";
 import { getPublishedInstructorByName } from "@/lib/instructors";
+import "../featured-classes.css";
 
 export const instant = false;
 
@@ -42,6 +43,12 @@ export default async function ClassDetailPage({
         <Link className="browse-link" href="/classes">
           ← All classes
         </Link>
+        <div className={`class-detail-artwork${item.image_path ? "" : " class-image-placeholder"}`}>
+          {item.image_path ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img alt="" src={item.image_path} fetchPriority="high" />
+          ) : <span aria-hidden="true">{item.title}</span>}
+        </div>
         <div className="class-detail-layout">
           <section>
             <p className="eyebrow">

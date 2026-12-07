@@ -6,7 +6,15 @@ import { useRef, useState } from "react";
  * Flyer picker for the admin event form. Uploads straight to Supabase Storage
  * and keeps the public image URL in a hidden `imageUrl` field.
  */
-export function FlyerUpload({ defaultUrl }: { defaultUrl?: string | null }) {
+export function FlyerUpload({
+  defaultUrl,
+  kind = "event",
+}: {
+  defaultUrl?: string | null;
+  kind?: "event" | "class";
+}) {
+  const isClass = kind === "class";
+  const assetName = isClass ? "image" : "flyer";
   const [url, setUrl] = useState(defaultUrl ?? "");
   const [status, setStatus] = useState<"idle" | "uploading" | "error">("idle");
   const [message, setMessage] = useState("");
@@ -31,7 +39,7 @@ export function FlyerUpload({ defaultUrl }: { defaultUrl?: string | null }) {
       if (!put.ok) throw new Error("The image couldn't be uploaded. Please try again.");
       setUrl(result.publicUrl);
       setStatus("idle");
-      setMessage("Flyer uploaded. Save the event to publish it.");
+      setMessage(`Image uploaded. Save the ${kind} to apply it.`);
     } catch (error) {
       setStatus("error");
       setMessage(error instanceof Error ? error.message : "Upload failed.");
@@ -43,21 +51,24 @@ export function FlyerUpload({ defaultUrl }: { defaultUrl?: string | null }) {
   return (
     <fieldset className="flyer-upload">
       <legend>
-        Event flyer <span>Shown large on the event page and when the link is shared. Portrait or square images look best.</span>
+        {isClass ? "Class image" : "Event flyer"}{" "}
+        <span>{isClass
+          ? "Used on the class detail page and in the featured carousel. A landscape image works best."
+          : "Shown large on the event page and when the link is shared. Portrait or square images look best."}</span>
       </legend>
       <input name="imageUrl" type="hidden" value={url} />
       <div className="flyer-upload-body">
         <div className="flyer-upload-preview">
           {url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img alt="Current flyer" src={url} />
+            <img alt={`Current ${assetName}`} src={url} />
           ) : (
-            <span>No flyer yet</span>
+            <span>No {assetName} yet</span>
           )}
         </div>
         <div className="flyer-upload-actions">
           <label className="button button-secondary">
-            {status === "uploading" ? "Uploading…" : url ? "Replace flyer" : "Upload flyer"}
+            {status === "uploading" ? "Uploading…" : url ? `Replace ${assetName}` : `Upload ${assetName}`}
             <input
               accept="image/png,image/jpeg,image/gif,image/webp"
               disabled={status === "uploading"}
@@ -76,11 +87,11 @@ export function FlyerUpload({ defaultUrl }: { defaultUrl?: string | null }) {
               onClick={() => {
                 setUrl("");
                 setStatus("idle");
-                setMessage("Flyer removed. Save the event to apply.");
+                setMessage(`Image removed. Save the ${kind} to apply it.`);
               }}
               type="button"
             >
-              Remove flyer
+              Remove {assetName}
             </button>
           ) : null}
           <small>PNG, JPG, GIF or WebP, up to 15 MB.</small>
