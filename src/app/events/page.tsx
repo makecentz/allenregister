@@ -34,7 +34,15 @@ export default async function EventsPage() {
                     <span>{date.month}</span>
                     <strong>{date.day}</strong>
                   </div>
-                  <div className="event-details">
+                  <div className="event-list-content">
+                    {event.image_path && (
+                      <Link className="event-list-artwork" href={`/events/${event.slug}`} aria-label={`View ${event.title}`}>
+                        {/* Event flyers may be hosted in Storage or on an organizer's site. */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img alt="" src={event.image_path} loading="lazy" decoding="async" />
+                      </Link>
+                    )}
+                    <div className="event-details">
                     <p className="eyebrow">{event.audience ?? "Event"}</p>
                     <h2>
                       <Link href={`/events/${event.slug}`}>{event.title}</Link>
@@ -44,6 +52,7 @@ export default async function EventsPage() {
                         ? `${formatEventWhen(session)} · ${session.location ?? event.location ?? "Allens Lane Art Center"}`
                         : (event.short_description ?? "See event details for complete information.")}
                     </p>
+                    </div>
                   </div>
                   <div className="event-action">
                     <strong>
