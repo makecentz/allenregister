@@ -1,6 +1,7 @@
 import { SiteFrame } from "@/components/site-frame";
 import { FeaturedClassCarousel } from "@/components/featured-class-carousel";
 import { formatPrice, getPublishedCatalogItems } from "@/lib/catalog";
+import { getPublishedInstructors } from "@/lib/instructors";
 import Link from "next/link";
 import "./featured-classes.css";
 
@@ -74,25 +75,41 @@ const classes = [
 export default async function ClassesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ program?: string | string[]; q?: string | string[] }>;
+  searchParams: Promise<{ program?: string | string[]; q?: string | string[]; date?: string; instructor?: string }>;
 }) {
-  const { program: requested, q } = await searchParams;
+  const { program: requested, q, date: requestedDate, instructor: requestedInstructor } = await searchParams;
   const query = typeof q === "string" ? q.trim().slice(0, 120) : "";
+  const date = typeof requestedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
+    ? requestedDate : "";
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   const program = programs.find(
     (option) => typeof requested === "string" && option.key === requested.toLowerCase(),
   )?.key;
+  const [publishedClasses, instructors] = await Promise.all([
+    getPublishedCatalogItems("class"),
+    getPublishedInstructors(),
+  ]);
+  const normalizeName = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+  const instructorNames = new Set(publishedClasses.flatMap(({ metadata }) =>
+    typeof metadata?.instructor === "string" ? [normalizeName(metadata.instructor)] : [],
+  ));
+  const instructorOptions = instructors.filter(({ full_name }) => instructorNames.has(normalizeName(full_name)))
+    .sort((a, b) => a.full_name.localeCompare(b.full_name));
+  const instructor = instructorOptions.find((option) => option.slug === requestedInstructor);
+  const hasSearch = Boolean(query || date || instructor);
+
   function filterHref(nextProgram?: Program) {
     const params = new URLSearchParams();
     if (nextProgram) params.set("program", nextProgram);
     if (query) params.set("q", query);
+    if (date) params.set("date", date);
+    if (instructor) params.set("instructor", instructor.slug);
     return params.size ? `/classes?${params}` : "/classes";
   }
-  const publishedClasses = await getPublishedCatalogItems("class");
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
   const current = publishedClasses.filter((item) => (item.ends_on ?? item.starts_on ?? today) >= today);
   const featured = current.filter((item) => item.metadata?.featured_class === true);
-  const slides = (query ? [] : featured.length ? featured : current.filter((item) => item.metadata?.featured_class !== false).slice(0, 3))
+  const slides = (featured.length ? featured : current.filter((item) => item.metadata?.featured_class !== false).slice(0, 3))
     .map((item) => ({
       slug: item.slug,
       title: item.title,
@@ -124,6 +141,8 @@ export default async function ClassesPage({
           slug: item.slug,
           audience: item.audience ?? "All ages",
           title: item.title,
+          startsOn: item.starts_on,
+          endsOn: item.ends_on,
           summary: item.short_description,
           courseCode: metadata.course_code,
           instructor: metadata.instructor,
@@ -145,6 +164,8 @@ export default async function ClassesPage({
         ...item,
         id: null,
         slug: null,
+        startsOn: null,
+        endsOn: null,
         priceCents: 0,
         courseCode: null,
         instructor: null,
@@ -155,8 +176,10 @@ export default async function ClassesPage({
       }));
   const items = allItems.filter((item) => {
     if (program && !matchesProgram(item, program)) return false;
+    if (hasSearch && !item.slug) return false;
+    if (date && (!item.startsOn || date < item.startsOn || date > (item.endsOn ?? item.startsOn))) return false;
+    if (instructor && normalizeName(item.instructor ?? "") !== normalizeName(instructor.full_name)) return false;
     if (!terms.length) return true;
-    if (!item.slug) return false;
     const searchable = [
       item.title, item.summary, item.courseCode, item.instructor,
       item.medium, item.audience, item.detail,
@@ -201,16 +224,28 @@ export default async function ClassesPage({
             {program && <input type="hidden" name="program" value={program} />}
             <label className="visually-hidden" htmlFor="class-query">Search classes</label>
             <input autoComplete="off" defaultValue={query} id="class-query" maxLength={120} name="q" placeholder="Search classes" type="search" />
+            <label className="class-search-filter">
+              Date
+              <input defaultValue={date} name="date" type="date" />
+            </label>
+            <label className="class-search-filter">
+              Instructor
+              <select defaultValue={instructor?.slug ?? ""} name="instructor">
+                <option value="">All instructors</option>
+                {instructorOptions.map((option) => <option key={option.id} value={option.slug}>{option.full_name}</option>)}
+              </select>
+            </label>
             <button className="button button-primary" type="submit">Search</button>
           </form>
         </section>
-        {query && (
+        {hasSearch && (
           <p className="class-search-results">
-            {items.length ? `${items.length} ${items.length === 1 ? "result" : "results"}` : "No results"} for “{query}”.{" "}
+            {items.length ? `${items.length} ${items.length === 1 ? "result" : "results"}` : "No results"}
+            {query ? ` for “${query}”` : ""}.{" "}
             <Link href={program ? `/classes?program=${program}` : "/classes"}>Clear search</Link>
           </p>
         )}
-        {!query && items.length === 0 ? (
+        {!hasSearch && items.length === 0 ? (
           <p className="class-empty">
             No {programs.find((option) => option.key === program)?.label.toLowerCase()}{" "}
             classes are open right now. <Link href="/classes">See all programs</Link>.
