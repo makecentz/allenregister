@@ -111,12 +111,11 @@
 .admin-form .class-feature-option{display:flex;align-items:center;gap:.6rem}
 .admin-form .class-feature-option input{width:auto}
 .dashboard-links .dashboard-task-tile{background:#235446;color:#fff}
-.dashboard-daily-tasks{background:var(--cream);padding:clamp(1rem,3vw,1.5rem);margin-block:1.25rem}
+.dashboard-daily-tasks{background:#edf7ef;padding:clamp(1rem,3vw,1.5rem);margin-block:1.25rem}
 .dashboard-daily-tasks-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
 .dashboard-daily-tasks h2{margin:0;font-size:clamp(1.45rem,3vw,2rem)}
 .dashboard-daily-tasks p{margin:.35rem 0}
 .dashboard-daily-tasks ul{list-style:none;margin:1rem 0 0;padding:0}
-.dashboard-daily-tasks li{align-items:center;border-top:1px solid #ded6cf;display:flex;flex-wrap:wrap;gap:.4rem .9rem;padding:.75rem 0}
+.dashboard-daily-tasks li{align-items:center;border-top:1px solid #d4e6d8;display:flex;flex-wrap:wrap;gap:.4rem .9rem;padding:.75rem 0}
 .dashboard-daily-tasks li a{flex:1 1 13rem;font-weight:800;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:.18em}
 .dashboard-daily-tasks time{color:#235446;font-weight:800;min-width:5.5rem}
-.dashboard-daily-tasks time[data-overdue]{color:#a32222}
