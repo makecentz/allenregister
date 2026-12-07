@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ReportPrintControls, ReportPrintHeader } from "@/components/report-print";
 import { SCHOLARSHIP_PROGRAMS } from "@/lib/scholarships";
 import {
   REPORT_DATE_FIELDS,
@@ -7,7 +8,6 @@ import {
   easternDay,
   loadScholarshipReport,
   parseReportFilters,
-  reportQueryString,
   summarizeReport,
 } from "@/lib/scholarship-report";
 import { requirePagePermission } from "@/lib/staff-access";
@@ -46,10 +46,18 @@ export default async function ScholarshipReportPage({
   );
   const rows = await loadScholarshipReport(supabase, filters);
   const summary = summarizeReport(rows);
-  const csvHref = `/admin/reports/scholarships.csv?${reportQueryString(filters)}`;
 
   return (
-    <main className="admin-page">
+    <main className="admin-page printable-report">
+      <ReportPrintHeader
+        title="Scholarship report"
+        details={[
+          REPORT_DATE_FIELDS.find((field) => field.value === filters.dateField)?.label,
+          `${filters.from ? day(filters.from) : "Any start date"} to ${filters.to ? day(filters.to) : "Any end date"}`,
+          filters.status === "all" ? "All applications" : filters.status,
+          filters.program ?? "All programs",
+        ].filter(Boolean).join(" · ")}
+      />
       <header className="admin-header">
         <div>
           <p className="eyebrow">Reports</p>
@@ -59,13 +67,11 @@ export default async function ScholarshipReportPage({
           <Link className="admin-home" href="/admin/scholarships">
             Review applications
           </Link>
-          <a className="button button-primary" href={csvHref}>
-            Export CSV
-          </a>
+          <Link className="button" href="/admin/reports">Back to reports</Link>
         </div>
       </header>
 
-      <form className="account-form scholarship-report-filters" method="get">
+      <form className="account-form scholarship-report-filters no-print" method="get">
         <div className="account-form-grid">
           <label>
             From
@@ -109,6 +115,7 @@ export default async function ScholarshipReportPage({
         </div>
         <button className="button">Update report</button>
       </form>
+      <ReportPrintControls />
 
       <section className="report-grid">
         <article>
@@ -189,7 +196,6 @@ export default async function ScholarshipReportPage({
       <section className="report-section">
         <div className="report-heading">
           <h2>Families and students</h2>
-          <a href={csvHref}>Download CSV</a>
         </div>
         {rows.length ? (
           <div className="roster-table scholarship-report-table">

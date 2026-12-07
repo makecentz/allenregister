@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "./auth.css";
 import "./admin.css";
+import "./report-print.css";
 import "./event-page.css";
 import { CartProvider } from "@/components/cart";
 

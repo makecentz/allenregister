@@ -1,0 +1,126 @@
+.report-print-controls {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-block: 1rem;
+}
+
+.report-print-header {
+  display: none;
+}
+
+@page report-portrait {
+  size: letter portrait;
+  margin: .55in;
+}
+
+@page report-landscape {
+  size: letter landscape;
+  margin: .55in;
+}
+
+@media print {
+  html:has(.printable-report),
+  body:has(.printable-report),
+  .site-shell:has(> .printable-report) {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+
+  .printable-report {
+    color: #111;
+    font: 10pt/1.35 Arial, sans-serif;
+    max-width: none;
+    page: report-portrait;
+    width: 100%;
+  }
+
+  .printable-report:has(.report-print-controls option[value="landscape"]:checked) {
+    page: report-landscape;
+  }
+
+  .report-print-header {
+    align-items: center;
+    border-bottom: 1pt solid #444;
+    break-inside: avoid;
+    display: flex;
+    gap: 16pt;
+    padding-bottom: 10pt;
+  }
+
+  .report-print-header img {
+    height: auto;
+    width: 1.3in;
+  }
+
+  .report-print-header h1 {
+    font-size: 19pt;
+    margin: 4pt 0 0;
+  }
+
+  .report-print-header p {
+    margin: 3pt 0 0;
+  }
+
+  .printable-report .report-heading {
+    break-after: avoid;
+  }
+
+  .printable-report .report-heading a {
+    display: none;
+  }
+
+  .printable-report .report-grid {
+    gap: 5pt;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 10pt 0;
+  }
+
+  .printable-report .report-grid article {
+    background: white;
+    border: .5pt solid #ccc;
+    break-inside: avoid;
+    gap: 2pt;
+    padding: 6pt;
+  }
+
+  .printable-report .report-grid strong {
+    color: #111;
+    font-size: 15pt;
+    letter-spacing: normal;
+  }
+
+  .printable-report .roster-table {
+    border-collapse: collapse;
+    display: table;
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  .printable-report .roster-head {
+    background: white;
+    color: #111;
+    display: table-header-group;
+  }
+
+  .printable-report .roster-row {
+    break-inside: avoid;
+    display: table-row;
+  }
+
+  .printable-report :is(.roster-head, .roster-row) > * {
+    border-bottom: .5pt solid #bbb;
+    display: table-cell;
+    overflow-wrap: anywhere;
+    padding: 4pt;
+    vertical-align: top;
+  }
+}
+.report-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-block: 1rem;
+}

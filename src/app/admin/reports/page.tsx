@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ReportPrintControls, ReportPrintHeader } from "@/components/report-print";
+import { loadRevenueReport } from "@/lib/revenue-report";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/permissions";
 import { requirePagePermission } from "@/lib/staff-access";
@@ -29,12 +31,26 @@ type CommerceOrder = {
 };
 type DonationRevenue = { status: string; amount_cents: number };
 
-export default async function ReportsPage() {
+const reportOptions = [
+  ["overview", "Operations overview"],
+  ["registrations", "Registration roster"],
+  ["orders", "Commerce orders"],
+  ["revenue", "Revenue"],
+  ["tickets", "Ticket activity"],
+] as const;
+
+export default async function ReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ report?: string | string[] }>;
+}) {
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   if (!user) redirect("/login?next=/admin/reports");
   const access = await requirePagePermission(supabase, user.sub, "reports");
+  const { report } = await searchParams;
+  const [selected, title] = reportOptions.find(([value]) => value === report) ?? reportOptions[0];
 
   const [
     { count: catalogCount },
@@ -43,6 +59,7 @@ export default async function ReportsPage() {
     { data: tickets },
     { data: commerceOrders },
     { data: donationRows },
+    revenue,
   ] = await Promise.all([
     supabase.from("catalog_items").select("id", { count: "exact", head: true }),
     supabase
@@ -70,6 +87,7 @@ export default async function ReportsPage() {
       .order("created_at", { ascending: false })
       .limit(100),
     supabase.from("donations").select("status,amount_cents").limit(1000),
+    selected === "revenue" ? loadRevenueReport(supabase) : [],
   ]);
   const rows = (registrations ?? []) as unknown as RosterRow[];
   const drafts = rows.filter(
@@ -113,36 +131,37 @@ export default async function ReportsPage() {
   ).length;
 
   return (
-    <main className="admin-page">
+    <main className="admin-page printable-report">
+      <ReportPrintHeader title={title} />
       <header className="admin-header">
         <div>
           <p className="eyebrow">Allens Lane staff portal</p>
           <h1>Reports</h1>
         </div>
-        <div>
-          <Link className="admin-home" href="/admin">
-            Catalog
-          </Link>
-          <a
-            className="button button-primary"
-            href="/admin/reports/registrations.csv"
-          >
-            Export roster CSV
-          </a>
-          <a className="button" href="/admin/reports/orders.csv">
-            Export orders CSV
-          </a>
-          <a className="button" href="/admin/reports/revenue.csv">
-            Export revenue CSV
-          </a>
+        <Link className="admin-home" href="/admin">Back to admin</Link>
+      </header>
+      <nav className="report-picker" aria-label="Choose a report">
+          {reportOptions.map(([value, label]) => (
+            <Link
+              key={value}
+              className={selected === value ? "button button-primary" : "button"}
+              aria-current={selected === value ? "page" : undefined}
+              href={value === "overview" ? "/admin/reports" : `/admin/reports?report=${value}`}
+            >
+              {label}
+            </Link>
+          ))}
           {can(access, "scholarships") ? (
             <Link className="button" href="/admin/reports/scholarships">
-              Scholarship report
+              Scholarships
             </Link>
           ) : null}
-        </div>
-      </header>
-      <section className="report-grid">
+      </nav>
+      <ReportPrintControls />
+      {(selected === "overview" || selected === "revenue") && (
+        <h2 className="no-print">{title}</h2>
+      )}
+      {selected === "overview" && <section className="report-grid">
         <article>
           <span>Catalog items</span>
           <strong>{catalogCount ?? 0}</strong>
@@ -200,14 +219,13 @@ export default async function ReportsPage() {
           <span>Paid memberships</span>
           <strong>{paidMemberships}</strong>
         </article>
-      </section>
-      <section className="report-section">
+      </section>}
+      {selected === "orders" && <section className="report-section">
         <div className="report-heading">
           <div>
             <p className="eyebrow">Commerce</p>
             <h2>Recent shop & membership orders</h2>
           </div>
-          <a href="/admin/reports/orders.csv">Download CSV</a>
         </div>
         {orderRows.length ? (
           <div className="roster-table">
@@ -250,8 +268,8 @@ export default async function ReportsPage() {
             Shop and membership orders will appear here after payment.
           </p>
         )}
-      </section>
-      <section className="report-section">
+      </section>}
+      {selected === "tickets" && <section className="report-section">
         <div className="report-heading">
           <div>
             <p className="eyebrow">Ticketing</p>
@@ -291,14 +309,13 @@ export default async function ReportsPage() {
             begins.
           </p>
         )}
-      </section>
-      <section className="report-section">
+      </section>}
+      {selected === "registrations" && <section className="report-section">
         <div className="report-heading">
           <div>
             <p className="eyebrow">Registration roster</p>
             <h2>Latest registrations</h2>
           </div>
-          <a href="/admin/reports/registrations.csv">Download CSV</a>
         </div>
         {rows.length ? (
           <div className="roster-table">
@@ -335,7 +352,27 @@ export default async function ReportsPage() {
             camp intake.
           </p>
         )}
-      </section>
+      </section>}
+      {selected === "revenue" && (
+        <section className="report-section" aria-label="Revenue activity">
+          {revenue.length ? (
+            <div className="roster-table">
+              <div className="roster-head">
+                <span>Description</span><span>Source</span><span>Status</span><span>Amount</span><span>Date</span>
+              </div>
+              {revenue.map((entry) => (
+                <div className="roster-row" key={`${entry.source}-${entry.id}`}>
+                  <strong>{entry.description}</strong>
+                  <span>{entry.source}</span>
+                  <span>{entry.status}</span>
+                  <span>{new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(entry.amount_cents / 100)}</span>
+                  <span>{new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "America/New_York" }).format(new Date(entry.created_at))}</span>
+                </div>
+              ))}
+            </div>
+          ) : <p className="admin-empty">No revenue activity to display.</p>}
+        </section>
+      )}
     </main>
   );
 }
