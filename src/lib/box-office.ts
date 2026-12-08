@@ -70,14 +70,14 @@ type TicketEmailRow = {
  * Emails the ticket codes on an order to its buyer. Used for box office sales
  * and exchanges, where the buyer may not have an Allens Lane account.
  */
-export async function sendTicketCodesEmail(orderId: string, intro: string, ticketId?: string) {
+export async function sendTicketCodesEmail(orderId: string, intro: string, ticketId?: string, includeInvoice = false) {
   const admin = createAdminClient();
   const { data: order } = await admin
     .from("ticket_orders")
-    .select("id,buyer_email,account_id,status,staff_note")
+    .select("id,buyer_email,buyer_name,account_id,status,staff_note,total_cents,payment_method")
     .eq("id", orderId)
     .maybeSingle();
-  if (!order || (ticketId && (order.status !== "paid" || /^demo\b/i.test(order.staff_note ?? "")))) {
+  if (!order || ((ticketId || includeInvoice) && (order.status !== "paid" || /^demo\b/i.test(order.staff_note ?? "")))) {
     return "unavailable";
   }
   let to: string | null = order.buyer_email;
@@ -106,11 +106,19 @@ export async function sendTicketCodesEmail(orderId: string, intro: string, ticke
   );
   const footer =
     "Show these ticket codes at the door. Each code admits one person.";
+  const invoice = includeInvoice ? [
+    "Paid invoice · Allens Lane Art Center",
+    `Order ${order.id}`,
+    ...(order.buyer_name ? [`Customer: ${order.buyer_name}`] : []),
+    `Tickets: ${rows.length}`,
+    `Amount paid: ${money.format(order.total_cents / 100)}`,
+    `Payment: ${PAYMENT_METHOD_LABELS[order.payment_method] ?? "Box office"}`,
+  ] : [];
   const result = await sendTransactionalEmail({
     to,
-    subject: `Your ${ticketId ? "ticket" : "tickets"} for ${title}`,
-    html: `<p>${escapeEmailHtml(intro)}</p><p><strong>${escapeEmailHtml(title)}</strong><br>${escapeEmailHtml(when)}<br>${escapeEmailHtml(where)}</p><ul>${lines.map((line) => `<li>${escapeEmailHtml(line)}</li>`).join("")}</ul><p>${escapeEmailHtml(footer)}</p>`,
-    text: `${intro}\n\n${title}\n${when}\n${where}\n\n${lines.join("\n")}\n\n${footer}`,
+    subject: includeInvoice ? `Your paid invoice and tickets for ${title}` : `Your ${ticketId ? "ticket" : "tickets"} for ${title}`,
+    html: `<p>${escapeEmailHtml(intro)}</p><p><strong>${escapeEmailHtml(title)}</strong><br>${escapeEmailHtml(when)}<br>${escapeEmailHtml(where)}</p>${invoice.length ? `<p>${invoice.map(escapeEmailHtml).join("<br>")}</p>` : ""}<ul>${lines.map((line) => `<li>${escapeEmailHtml(line)}</li>`).join("")}</ul><p>${escapeEmailHtml(footer)}</p>`,
+    text: [intro, [title, when, where].join("\n"), invoice.join("\n"), lines.join("\n"), footer].filter(Boolean).join("\n\n"),
   });
   return result.delivered ? "sent" : "failed";
 }
