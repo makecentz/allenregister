@@ -81,6 +81,9 @@ export default async function BoxOfficePage({
           <h1>Box office</h1>
         </div>
         <div>
+          <Link className="button" href={selected ? `/admin/box-office/pos?session=${selected.sessionId}` : "/admin/box-office/pos"}>
+            Open mobile POS
+          </Link>
           <Link className="admin-home" href="/admin/ticket-orders">
             Ticket orders
           </Link>

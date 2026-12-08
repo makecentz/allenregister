@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { sendTicketCodesEmail } from "@/lib/box-office";
+import { getUpcomingEventDates, sendTicketCodesEmail } from "@/lib/box-office";
+import { fulfillPosSale } from "@/lib/box-office-pos";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Permission } from "@/lib/permissions";
@@ -25,8 +26,17 @@ function errorUrl(path: string, message: string) {
 
 export async function sellBoxOfficeTickets(formData: FormData) {
   const sessionId = text(formData, "sessionId");
-  const back = `/admin/box-office?session=${encodeURIComponent(sessionId)}`;
+  const mobile = text(formData, "mobilePos") === "yes";
+  const emailInvoice = text(formData, "emailInvoice") === "yes";
+  const back = `/admin/box-office${mobile ? "/pos" : ""}?session=${encodeURIComponent(sessionId)}`;
   const { supabase, userId } = await requireStaff(back, "box_office");
+  const buyerName = text(formData, "buyerName");
+  const buyerEmail = text(formData, "buyerEmail");
+  const origin = (await headers()).get("origin");
+  if (mobile && (!buyerName || buyerName.length > 200 || !buyerEmail || buyerEmail.length > 320 ||
+    text(formData, "accountConsent") !== "yes" || !origin)) {
+    redirect(errorUrl(back, "Enter the customer’s name and email and confirm their account consent."));
+  }
   const paymentMethod = text(formData, "paymentMethod");
   const items = formData
     .getAll("ticketTypeId")
@@ -39,6 +49,12 @@ export async function sellBoxOfficeTickets(formData: FormData) {
   if (!items.length) redirect(errorUrl(back, "Choose at least one ticket."));
   if (items.some((item) => !Number.isInteger(item.quantity)))
     redirect(errorUrl(back, "Ticket quantities must be whole numbers."));
+  if (mobile) {
+    const dates = await getUpcomingEventDates(supabase, { includeUnticketed: true });
+    if (!dates.some((date) => date.sessionId === sessionId)) {
+      redirect(errorUrl(back, "Choose an upcoming event date."));
+    }
+  }
 
   const { data: orderId, error } = await supabase.rpc(
     "create_box_office_order",
@@ -46,8 +62,8 @@ export async function sellBoxOfficeTickets(formData: FormData) {
       p_session_id: sessionId,
       p_items: items,
       p_payment_method: paymentMethod,
-      p_buyer_name: text(formData, "buyerName"),
-      p_buyer_email: text(formData, "buyerEmail"),
+      p_buyer_name: buyerName,
+      p_buyer_email: buyerEmail,
       p_note: text(formData, "note"),
     },
   );
@@ -55,6 +71,19 @@ export async function sellBoxOfficeTickets(formData: FormData) {
     redirect(errorUrl(back, error?.message ?? "Unable to record the sale."));
 
   if (paymentMethod !== "stripe") {
+    if (mobile && origin) {
+      const { account, invoice } = await fulfillPosSale(orderId, origin, emailInvoice, userId);
+      const status = [
+        "Sale recorded and tickets issued.",
+        invoice === "sent" ? "Invoice and tickets emailed." : "",
+        emailInvoice && invoice !== "sent" ? "The invoice email could not be sent. Open the ticket order to resend the tickets." : "",
+        !account ? "Automatic account setup could not be completed." : "",
+      ].filter(Boolean).join(" ");
+      revalidatePath("/admin/box-office");
+      revalidatePath("/admin/box-office/pos");
+      revalidatePath("/admin/ticket-orders");
+      redirect(`${back}&order=${orderId}&message=${encodeURIComponent(status)}`);
+    }
     await sendTicketCodesEmail(
       orderId,
       "Thank you for buying tickets at the Allens Lane box office. Your tickets are below.",
@@ -68,7 +97,6 @@ export async function sellBoxOfficeTickets(formData: FormData) {
 
   // Card through Stripe: the customer enters their card on Stripe's page on
   // this device. Tickets are issued when the Stripe webhook confirms payment.
-  const origin = (await headers()).get("origin");
   const admin = createAdminClient(userId);
   const { data: order } = await admin
     .from("ticket_orders")
@@ -103,7 +131,11 @@ export async function sellBoxOfficeTickets(formData: FormData) {
     const session = await getStripe().checkout.sessions.create({
       mode: "payment",
       customer_email: order.buyer_email ?? undefined,
-      metadata: { ticket_order_id: order.id, order_type: "ticket" },
+      metadata: {
+        ticket_order_id: order.id,
+        order_type: "ticket",
+        ...(mobile ? { mobile_pos: "yes", email_invoice: emailInvoice ? "yes" : "no" } : {}),
+      },
       line_items: [...lines.values()]
         .filter((line) => line.price > 0)
         .map((line) => ({
@@ -114,7 +146,7 @@ export async function sellBoxOfficeTickets(formData: FormData) {
             product_data: { name: `${title}: ${line.name}` },
           },
         })),
-      success_url: `${origin}/admin/ticket-orders/${order.id}?message=${encodeURIComponent("Card payment received. Tickets are issued once Stripe confirms it, usually within a few seconds.")}`,
+      success_url: `${origin}${mobile ? `${back}&order=${order.id}&` : `/admin/ticket-orders/${order.id}?`}message=${encodeURIComponent("Card checkout complete. Tickets are issued once Stripe confirms payment.")}`,
       cancel_url: `${origin}/admin/ticket-orders/${order.id}?error=${encodeURIComponent("Card payment was cancelled. No tickets were issued.")}`,
     });
     checkoutUrl = session.url;

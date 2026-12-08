@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { escapeEmailHtml, sendTransactionalEmail } from "@/lib/email";
 import { sendTicketCodesEmail } from "@/lib/box-office";
+import { fulfillPosSale } from "@/lib/box-office-pos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe } from "@/lib/stripe";
 
@@ -243,7 +244,9 @@ export async function POST(request: Request) {
             .select("sales_channel")
             .eq("id", ticketOrderId)
             .maybeSingle();
-          if (paidOrder?.sales_channel === "box_office")
+          if (paidOrder?.sales_channel === "box_office" && session.metadata?.mobile_pos === "yes" && session.success_url) {
+            await fulfillPosSale(ticketOrderId, new URL(session.success_url).origin, session.metadata.email_invoice === "yes");
+          } else if (paidOrder?.sales_channel === "box_office")
             await sendTicketCodesEmail(
               ticketOrderId,
               "Thank you for buying tickets at the Allens Lane box office. Your payment went through and your tickets are below.",
