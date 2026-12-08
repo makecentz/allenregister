@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { sellBoxOfficeTickets } from "@/app/admin/box-office-actions";
@@ -16,7 +17,16 @@ function CompleteSale({ disabled }: { disabled: boolean }) {
   </button>;
 }
 
-export function PosSale({ dates, initialSession }: { dates: SaleDate[]; initialSession: string }) {
+function availability(date: SaleDate) {
+  if (!date.ticketTypes.length) return "off sale";
+  return date.ticketTypes.every((tier) => tier.capacity !== null && tier.capacity <= 0) ? "sold out" : null;
+}
+
+export function PosSale({ dates, initialSession, canEditEvents }: {
+  dates: SaleDate[];
+  initialSession: string;
+  canEditEvents: boolean;
+}) {
   const [session, setSession] = useState(initialSession);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [payment, setPayment] = useState("cash");
@@ -25,6 +35,7 @@ export function PosSale({ dates, initialSession }: { dates: SaleDate[]; initialS
   const [field, setField] = useState<CustomerField>("name");
   const [shift, setShift] = useState(false);
   const event = dates.find((date) => date.sessionId === session) ?? dates[0];
+  const unavailable = availability(event);
   const count = event.ticketTypes.reduce((sum, type) => sum + (quantities[type.id] ?? 0), 0);
   const cents = payment === "comp" ? 0 : event.ticketTypes.reduce(
     (sum, type) => sum + type.price_cents * (quantities[type.id] ?? 0), 0,
@@ -48,12 +59,21 @@ export function PosSale({ dates, initialSession }: { dates: SaleDate[]; initialS
           setSession(event.target.value);
           setQuantities({});
         }}>
-          {dates.map((date) => <option key={date.sessionId} value={date.sessionId}>
-            {date.title} · {date.when}{date.status !== "published" ? " (not published)" : ""}
-          </option>)}
+          {dates.map((date) => {
+            const labels = [date.when, date.status !== "published" ? "Not published" : null, availability(date)];
+            return <option key={date.sessionId} value={date.sessionId}>
+              {date.title} · {labels.filter(Boolean).join(" · ")}
+            </option>;
+          })}
         </select>
       </label>
-      {event.ticketTypes.map((tier) => {
+      {unavailable && <div className="admin-empty">
+        <p>{unavailable === "off sale"
+          ? "This event date has no active ticket tiers. Activate a tier in the event settings to sell tickets."
+          : "This event date is sold out."}</p>
+        {canEditEvents && <Link className="button" href={`/admin/events/${event.eventId}`}>Edit event ticket tiers</Link>}
+      </div>}
+      {!unavailable && event.ticketTypes.map((tier) => {
         const quantity = quantities[tier.id] ?? 0;
         const limit = Math.min(50, tier.capacity ?? 50);
         return <div className="pos-tier" key={tier.id}>
@@ -68,6 +88,7 @@ export function PosSale({ dates, initialSession }: { dates: SaleDate[]; initialS
         </div>;
       })}
     </section>
+    {!unavailable && <>
     <section className="pos-panel" aria-labelledby="pos-customer">
       <div className="pos-panel-heading">
         <h2 id="pos-customer">Customer details</h2>
@@ -117,5 +138,6 @@ export function PosSale({ dates, initialSession }: { dates: SaleDate[]; initialS
       <div aria-live="polite"><small>{count} {count === 1 ? "ticket" : "tickets"}</small><strong>{posMoney(cents)}</strong></div>
       <CompleteSale disabled={count === 0} />
     </div>
+    </>}
   </form>;
 }

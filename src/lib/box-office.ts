@@ -156,11 +156,12 @@ export async function getUpcomingEventDates(
     )
     .eq("catalog_items.item_type", "event")
     .neq("catalog_items.status", "archived");
-  const { data: sessions } = await (includeUnticketed
+  const { data: sessions, error: sessionError } = await (includeUnticketed
     ? query.or(`starts_at.gte.${since},ends_at.gte.${new Date(now).toISOString()}`)
     : query.gte("starts_at", since))
     .order("starts_at")
     .limit(200);
+  if (sessionError) throw sessionError;
   const sessionRows = (sessions ?? []) as unknown as {
     id: string;
     catalog_item_id: string;
@@ -172,7 +173,7 @@ export async function getUpcomingEventDates(
   }[];
   const eligible = includeUnticketed ? sessionRows.filter((session) => sessionEndsAt(session) >= now) : sessionRows;
   if (!eligible.length) return [];
-  const { data: types } = await supabase
+  const { data: types, error: tierError } = await supabase
     .from("ticket_types")
     .select("id,event_session_id,name,price_cents,capacity")
     .in(
@@ -181,6 +182,7 @@ export async function getUpcomingEventDates(
     )
     .eq("is_active", true)
     .order("sort_order");
+  if (tierError) throw tierError;
   return eligible
     .map((session) => ({
       eventId: session.catalog_item_id,
