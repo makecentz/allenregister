@@ -111,6 +111,7 @@
 .admin-form .class-feature-option{display:flex;align-items:center;gap:.6rem}
 .admin-form .class-feature-option input{width:auto}
 .dashboard-links .dashboard-task-tile{background:#235446;color:#fff}
+.dashboard-links a[href="/admin/financials"]{background:#604087;color:#fff}
 .dashboard-daily-tasks{background:#edf7ef;padding:clamp(1rem,3vw,1.5rem);margin-block:1.25rem}
 .dashboard-daily-tasks-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
 .dashboard-daily-tasks h2{margin:0;font-size:clamp(1.45rem,3vw,2rem)}
@@ -119,3 +120,69 @@
 .dashboard-daily-tasks li{align-items:center;border-top:1px solid #d4e6d8;display:flex;flex-wrap:wrap;gap:.4rem .9rem;padding:.75rem 0}
 .dashboard-daily-tasks li a{flex:1 1 13rem;font-weight:800;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:.18em}
 .dashboard-daily-tasks time{color:#235446;font-weight:800;min-width:5.5rem}
+
+.financials-filters, .financials-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+}
+
+.financials-filters, .financials-export {
+  background: var(--cream);
+  padding: 1rem;
+}
+
+.financials-filters label, .financials-fields label {
+  display: grid;
+  gap: .35rem;
+  font-weight: 700;
+}
+
+.financials-filters input, .financials-filters select, .financials-fields input {
+  background: #fff;
+  border: 1px solid #a99f96;
+  color: var(--foreground);
+  min-height: 2.75rem;
+  padding: .5rem;
+}
+
+.financials-confirm {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  margin-block: 1rem;
+}
+
+.financials-page .report-grid strong {
+  font-size: clamp(1.25rem, 3vw, 2.5rem);
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+}
+
+.financials-table {
+  overflow-x: auto;
+}
+
+.financials-table table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.financials-table th, .financials-table td {
+  border-bottom: 1px solid #ded6cf;
+  padding: .65rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.financials-table th:last-child, .financials-table td:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media print {
+  .financials-table { overflow: visible; }
+  .financials-table tr { break-inside: avoid; }
+  .financials-table th, .financials-table td { padding: 4pt; }
+}
