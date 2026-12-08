@@ -50,7 +50,10 @@ export async function sellBoxOfficeTickets(formData: FormData) {
   if (items.some((item) => !Number.isInteger(item.quantity)))
     redirect(errorUrl(back, "Ticket quantities must be whole numbers."));
   if (mobile) {
-    const dates = await getUpcomingEventDates(supabase, { includeUnticketed: true });
+    const dates = await getUpcomingEventDates(supabase, { includeUnticketed: true }).catch((error: unknown) => {
+      console.error("Could not validate the Mobile POS event date", error);
+      redirect(errorUrl(back, "Event dates couldn’t be loaded. Try again."));
+    });
     if (!dates.some((date) => date.sessionId === sessionId)) {
       redirect(errorUrl(back, "Choose an upcoming event date."));
     }
