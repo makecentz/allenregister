@@ -47,6 +47,7 @@ const DASHBOARD_LINKS: {
   { href: "/admin/waitlist", title: "Waitlists", description: "Offer and manage program spaces", permission: "waitlist" },
   { href: "/admin/communications", title: "Email students", description: "Send updates to confirmed households", permission: "communications" },
   { href: "/admin/reports", title: "Reports", description: "Export rosters and review activity", permission: "reports" },
+  { href: "/admin/financials", title: "Financials", description: "Review revenue, print financial reports, and export to QuickBooks", permission: "reports" },
   { href: "/admin/products", title: "Shop", description: "Add and edit shop products", permission: "products" },
   { href: "/admin/inventory", title: "Inventory", description: "Stock levels, shipments and low-stock alerts", permission: ["inventory_receive", "inventory_adjust"] },
   { href: "/admin/inventory/receive", title: "Receive a shipment", description: "Log a delivery so shop stock goes up", permission: "inventory_receive" },
