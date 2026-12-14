@@ -3,17 +3,30 @@ import {
   EMPTY_CAMPER_DETAILS,
   aftercarePriceCents,
   ageOn,
+  campAgeProblem,
   camperDetailsProblem,
   camperDetailsToRow,
+  camperDocumentPathOk,
+  missingCamperDocuments,
   formatDateRange,
 } from "@/lib/camp";
 
 const complete = {
   ...EMPTY_CAMPER_DETAILS,
+  gender: "Girl",
+  completedSchoolYear: "yes" as const,
+  gradeCompleted: "Kindergarten",
+  pottyTrained: "yes" as const,
+  allergies: "None",
+  requiresMedication: "no" as const,
+  physicianName: "Dr. Kim",
+  physicianPhone: "215-555-0123",
   guardianName: "Pat Rivera",
   guardianPhone: "215-555-0101",
+  guardianEmail: "pat@example.com",
   emergencyName: "Lee Rivera",
   emergencyPhone: "(215) 555-0199",
+  authorizedPickups: "Pat Rivera (parent), Lee Rivera (aunt)",
 };
 
 describe("camperDetailsProblem", () => {
@@ -28,9 +41,29 @@ describe("camperDetailsProblem", () => {
     expect(camperDetailsProblem({ ...complete, emergencyPhone: "555-0199" })).toMatch(/area code/);
   });
   it("wants an emergency contact other than the guardian", () => {
+    expect(camperDetailsProblem({ ...complete, emergencyName: "pat rivera" })).toMatch(/other than/);
+    expect(camperDetailsProblem({ ...complete, emergencyPhone: "2155550101" })).toMatch(/other than/);
+  });
+  it("requires the eligibility answers", () => {
+    expect(camperDetailsProblem({ ...complete, gender: "" })).toMatch(/gender/);
+    expect(camperDetailsProblem({ ...complete, completedSchoolYear: "" })).toMatch(/full year/);
+    expect(camperDetailsProblem({ ...complete, completedSchoolYear: "no" })).toMatch(/must have completed/);
+    expect(camperDetailsProblem({ ...complete, gradeCompleted: "Pre-K" })).toMatch(/grade/);
+    expect(camperDetailsProblem({ ...complete, pottyTrained: "no" })).toMatch(/potty/);
+  });
+  it("requires guardian email, pickups, allergies and a doctor", () => {
+    expect(camperDetailsProblem({ ...complete, guardianEmail: "pat" })).toMatch(/email/);
+    expect(camperDetailsProblem({ ...complete, authorizedPickups: "" })).toMatch(/pick up/);
+    expect(camperDetailsProblem({ ...complete, allergies: "" })).toMatch(/None/);
+    expect(camperDetailsProblem({ ...complete, physicianPhone: "" })).toMatch(/doctor/);
+  });
+  it("requires medication details when medication is needed", () => {
+    expect(camperDetailsProblem({ ...complete, requiresMedication: "" })).toMatch(/medication/);
+    const medicated = { ...complete, requiresMedication: "yes" as const, medicationName: "Albuterol" };
+    expect(camperDetailsProblem(medicated)).toMatch(/dosage/);
     expect(
-      camperDetailsProblem({ ...complete, emergencyName: "pat rivera", emergencyPhone: "2155550101" }),
-    ).toMatch(/other than/);
+      camperDetailsProblem({ ...medicated, medicationDosage: "2 puffs", medicationFrequency: "As needed" }),
+    ).toBeNull();
   });
   it("limits long answers", () => {
     expect(camperDetailsProblem({ ...complete, allergies: "x".repeat(2001) })).toMatch(/Allergies/);
@@ -39,10 +72,37 @@ describe("camperDetailsProblem", () => {
 
 describe("camperDetailsToRow", () => {
   it("stores blank optional answers as null", () => {
-    const row = camperDetailsToRow({ ...complete, allergies: "  ", medications: "Inhaler" });
+    const row = camperDetailsToRow({ ...complete, allergies: "  " });
     expect(row.allergies).toBeNull();
-    expect(row.medications).toBe("Inhaler");
     expect(row.guardian_phone).toBe("215-555-0101");
+    expect(row.potty_trained).toBe(true);
+  });
+  it("drops medication details when none is needed", () => {
+    const row = camperDetailsToRow({ ...complete, requiresMedication: "no", medicationName: "Old" });
+    expect(row.requires_medication).toBe(false);
+    expect(row.medication_name).toBeNull();
+  });
+});
+
+describe("camp eligibility and documents", () => {
+  const weeks = [{ title: "Week 1", starts_on: "2027-06-21" }];
+  it("needs campers to be 5 to 12 when camp starts", () => {
+    expect(campAgeProblem("2022-06-21", weeks)).toBeNull();
+    expect(campAgeProblem("2022-06-22", weeks)).toMatch(/will be 4/);
+    expect(campAgeProblem("2014-06-22", weeks)).toBeNull();
+    expect(campAgeProblem("2014-06-21", weeks)).toMatch(/will be 13/);
+    expect(campAgeProblem(null, weeks)).toMatch(/date of birth/);
+  });
+  it("lists required documents not yet on file", () => {
+    expect(missingCamperDocuments([]).map((entry) => entry.kind)).toEqual(["immunization_record", "health_form"]);
+    expect(missingCamperDocuments(["immunization_record", "health_form"])).toEqual([]);
+  });
+  it("only accepts uploads in the family's own folder", () => {
+    const account = "00000000-0000-0000-0000-00000000000a";
+    const file = "11111111-2222-3333-4444-555555555555--shots.pdf";
+    expect(camperDocumentPathOk(`${account}/${file}`, account)).toBe(true);
+    expect(camperDocumentPathOk(`00000000-0000-0000-0000-00000000000b/${file}`, account)).toBe(false);
+    expect(camperDocumentPathOk(`${account}/../x/${file}`, account)).toBe(false);
   });
 });
 

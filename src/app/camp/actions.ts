@@ -6,9 +6,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { participantProblem } from "@/lib/participant-validation";
 import {
   aftercarePriceCents,
+  campAgeProblem,
   camperDetailsProblem,
   camperDetailsToRow,
+  camperDocumentPathOk,
+  isCamperDocumentKind,
+  missingCamperDocuments,
   type CamperDetails,
+  type YesNo,
 } from "@/lib/camp";
 
 export type CampFormState = { error?: string };
@@ -19,21 +24,51 @@ function value(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
 }
 
+function yesNo(formData: FormData, key: string): YesNo {
+  const answer = value(formData, key);
+  return answer === "yes" || answer === "no" ? answer : "";
+}
+
 function camperDetails(formData: FormData): CamperDetails {
   return {
-    schoolGrade: value(formData, "schoolGrade"),
+    gender: value(formData, "gender"),
+    completedSchoolYear: yesNo(formData, "completedSchoolYear"),
+    gradeCompleted: value(formData, "gradeCompleted"),
+    pottyTrained: yesNo(formData, "pottyTrained"),
     tshirtSize: value(formData, "tshirtSize"),
     allergies: value(formData, "allergies"),
-    medications: value(formData, "medications"),
+    requiresMedication: yesNo(formData, "requiresMedication"),
+    medicationName: value(formData, "medicationName"),
+    medicationDosage: value(formData, "medicationDosage"),
+    medicationFrequency: value(formData, "medicationFrequency"),
+    medicationInstructions: value(formData, "medicationInstructions"),
+    physicianName: value(formData, "physicianName"),
+    physicianPhone: value(formData, "physicianPhone"),
     medicalNotes: value(formData, "medicalNotes"),
     guardianName: value(formData, "guardianName"),
     guardianPhone: value(formData, "guardianPhone"),
+    guardianEmail: value(formData, "guardianEmail"),
     emergencyName: value(formData, "emergencyName"),
     emergencyRelationship: value(formData, "emergencyRelationship"),
     emergencyPhone: value(formData, "emergencyPhone"),
     authorizedPickups: value(formData, "authorizedPickups"),
+    friendRequests: value(formData, "friendRequests"),
+    behavioralNotes: value(formData, "behavioralNotes"),
     photoPermission: value(formData, "photoPermission") === "yes",
   };
+}
+
+// Uploaded documents arrive as "<kind>|<storage path>" values.
+function uploadedDocuments(formData: FormData) {
+  return formData
+    .getAll("documents")
+    .map(String)
+    .map((entry) => {
+      const cut = entry.indexOf("|");
+      return { kind: entry.slice(0, cut), path: entry.slice(cut + 1) };
+    })
+    .filter((entry) => entry.kind && entry.path)
+    .slice(0, 20);
 }
 
 // Saves the camper as a household member, keeps their camp details on file,
@@ -69,7 +104,7 @@ export async function submitCampRegistration(
 
   const { data: weeks } = await supabase
     .from("catalog_items")
-    .select("id,title,price_cents,metadata")
+    .select("id,title,price_cents,metadata,starts_on")
     .in("id", weekIds)
     .eq("item_type", "camp")
     .eq("status", "published");
@@ -81,16 +116,36 @@ export async function submitCampRegistration(
   if (waitlisted)
     return { error: `${waitlisted.title} is full. Join its waitlist from the camp week's page instead.` };
 
+  const documents = uploadedDocuments(formData);
+  if (documents.some((entry) => !isCamperDocumentKind(entry.kind) || !camperDocumentPathOk(entry.path, user.sub)))
+    return { error: "One of the uploaded documents couldn't be read. Please upload it again." };
+
   let camperId = participantId;
+  let camperBirthDate: string | null = birthDate;
   if (participantId) {
     const { data: existing } = await supabase
       .from("participants")
-      .select("id")
+      .select("id,birth_date")
       .eq("id", participantId)
       .eq("account_id", user.sub)
       .maybeSingle();
     if (!existing) return { error: "Choose a camper from your household, or add someone new." };
-  } else {
+    camperBirthDate = existing.birth_date;
+  }
+  const ageProblem = campAgeProblem(camperBirthDate, weeks);
+  if (ageProblem) return { error: ageProblem };
+
+  const { data: documentsOnFile } = participantId
+    ? await supabase.from("camper_documents").select("kind").eq("participant_id", participantId)
+    : { data: [] };
+  const missing = missingCamperDocuments([
+    ...(documentsOnFile ?? []).map((entry) => entry.kind),
+    ...documents.map((entry) => entry.kind),
+  ]);
+  if (missing.length)
+    return { error: `Please upload: ${missing.map((entry) => entry.label).join(", ")}.` };
+
+  if (!participantId) {
     const { data: created, error } = await supabase
       .from("participants")
       .insert({
@@ -115,6 +170,19 @@ export async function submitCampRegistration(
     { onConflict: "participant_id" },
   );
   if (profileError) return { error: "We couldn't save the camper's medical and emergency details. Please try again." };
+
+  if (documents.length) {
+    const { error: documentError } = await supabase.from("camper_documents").upsert(
+      documents.map((entry) => ({
+        participant_id: camperId,
+        account_id: user.sub,
+        kind: entry.kind,
+        storage_path: entry.path,
+      })),
+      { onConflict: "storage_path", ignoreDuplicates: true },
+    );
+    if (documentError) return { error: "We couldn't save the camper's documents. Please upload them again." };
+  }
 
   const { error: consentError } = await supabase.from("legal_consents").upsert(
     weeks.map((week) => ({

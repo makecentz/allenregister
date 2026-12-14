@@ -3,9 +3,13 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { submitCampRegistration, type CampFormState } from "@/app/camp/actions";
+import { CamperDocumentUploads } from "@/components/camper-document-uploads";
 import {
+  CAMP_MAX_AGE,
+  CAMP_MIN_AGE,
   EMPTY_CAMPER_DETAILS,
-  SCHOOL_GRADES,
+  GENDERS,
+  GRADES_COMPLETED,
   TSHIRT_SIZES,
   type CamperDetails,
 } from "@/lib/camp";
@@ -28,6 +32,7 @@ export type HouseholdCamper = {
   lastName: string;
   birthDate: string | null;
   details: CamperDetails | null;
+  documentKinds: string[];
 };
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -38,11 +43,13 @@ export function CampRegistrationForm({
   campers,
   guardianDefaults,
   preselectedWeekId,
+  accountId,
 }: {
   weeks: CampWeekOption[];
   campers: HouseholdCamper[];
-  guardianDefaults: { name: string; phone: string };
+  guardianDefaults: { name: string; phone: string; email: string };
   preselectedWeekId?: string;
+  accountId: string;
 }) {
   const [state, formAction, pending] = useActionState<CampFormState, FormData>(
     submitCampRegistration,
@@ -54,6 +61,7 @@ export function CampRegistrationForm({
     ...EMPTY_CAMPER_DETAILS,
     guardianName: guardianDefaults.name,
     guardianPhone: guardianDefaults.phone,
+    guardianEmail: guardianDefaults.email,
   };
   const [details, setDetails] = useState<CamperDetails>(blankDetails);
   const [selectedWeeks, setSelectedWeeks] = useState<Set<string>>(
@@ -69,7 +77,11 @@ export function CampRegistrationForm({
   const chooseCamper = (id: string) => {
     setCamperId(id);
     const camper = campers.find((entry) => entry.id === id);
-    setDetails(camper?.details ?? blankDetails);
+    setDetails(
+      camper?.details
+        ? { ...camper.details, guardianEmail: camper.details.guardianEmail || guardianDefaults.email }
+        : blankDetails,
+    );
   };
   const toggle = (set: Set<string>, id: string, on: boolean) => {
     const next = new Set(set);
@@ -161,10 +173,19 @@ export function CampRegistrationForm({
         )}
         <div className="camp-grid">
           <label>
-            Grade this fall <span>(optional)</span>
-            <select name="schoolGrade" onChange={update("schoolGrade")} value={details.schoolGrade}>
+            Gender
+            <select name="gender" onChange={update("gender")} required value={details.gender}>
+              <option value="">Choose one</option>
+              {GENDERS.map((gender) => (
+                <option key={gender}>{gender}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Grade completed
+            <select name="gradeCompleted" onChange={update("gradeCompleted")} required value={details.gradeCompleted}>
               <option value="">Choose a grade</option>
-              {SCHOOL_GRADES.map((grade) => (
+              {GRADES_COMPLETED.map((grade) => (
                 <option key={grade}>{grade}</option>
               ))}
             </select>
@@ -179,6 +200,22 @@ export function CampRegistrationForm({
             </select>
           </label>
         </div>
+        <YesNoQuestion
+          label="Has your child completed one full year of school?"
+          name="completedSchoolYear"
+          onChange={(answer) => setDetails((current) => ({ ...current, completedSchoolYear: answer }))}
+          value={details.completedSchoolYear}
+        />
+        <YesNoQuestion
+          label="Is your child fully potty trained?"
+          name="pottyTrained"
+          onChange={(answer) => setDetails((current) => ({ ...current, pottyTrained: answer }))}
+          value={details.pottyTrained}
+        />
+        <p className="small-note">
+          Campers must be {CAMP_MIN_AGE}–{CAMP_MAX_AGE} years old on the first day of camp, have
+          completed at least one year of school and be fully potty trained.
+        </p>
       </fieldset>
 
       <fieldset>
@@ -241,16 +278,50 @@ export function CampRegistrationForm({
           <span className="camp-step">3</span> Health
         </legend>
         <label>
-          Allergies <span>(food, medicine, insects, materials — leave blank if none)</span>
-          <textarea maxLength={2000} name="allergies" onChange={update("allergies")} rows={2} value={details.allergies} />
+          Allergies <span>(food, environmental or medicine — write &quot;None&quot; if none)</span>
+          <textarea maxLength={2000} name="allergies" onChange={update("allergies")} required rows={2} value={details.allergies} />
         </label>
+        <YesNoQuestion
+          label="Will your child need medication given during camp?"
+          name="requiresMedication"
+          onChange={(answer) => setDetails((current) => ({ ...current, requiresMedication: answer }))}
+          value={details.requiresMedication}
+        />
+        {details.requiresMedication === "yes" ? (
+          <>
+            <div className="camp-grid">
+              <label>
+                Medication name(s)
+                <input maxLength={200} name="medicationName" onChange={update("medicationName")} required value={details.medicationName} />
+              </label>
+              <label>
+                Dosage
+                <input maxLength={200} name="medicationDosage" onChange={update("medicationDosage")} placeholder="5 mg, 1 tablet…" required value={details.medicationDosage} />
+              </label>
+              <label>
+                Frequency / time
+                <input maxLength={200} name="medicationFrequency" onChange={update("medicationFrequency")} placeholder="Once daily at 12:00 PM, as needed for asthma…" required value={details.medicationFrequency} />
+              </label>
+            </div>
+            <label>
+              Administration instructions <span>(storage or how to give it, e.g. &quot;with food&quot;)</span>
+              <textarea maxLength={2000} name="medicationInstructions" onChange={update("medicationInstructions")} rows={2} value={details.medicationInstructions} />
+            </label>
+          </>
+        ) : null}
+        <div className="camp-grid">
+          <label>
+            Doctor&apos;s name
+            <input maxLength={200} name="physicianName" onChange={update("physicianName")} required value={details.physicianName} />
+          </label>
+          <label>
+            Doctor&apos;s phone
+            <input maxLength={40} name="physicianPhone" onChange={update("physicianPhone")} required type="tel" value={details.physicianPhone} />
+          </label>
+        </div>
         <label>
-          Medications <span>(including anything taken during the camp day)</span>
-          <textarea maxLength={2000} name="medications" onChange={update("medications")} rows={2} value={details.medications} />
-        </label>
-        <label>
-          Medical, learning or behavioral notes <span>(anything that helps our staff support your camper)</span>
-          <textarea maxLength={4000} name="medicalNotes" onChange={update("medicalNotes")} rows={3} value={details.medicalNotes} />
+          Other medical notes <span>(optional)</span>
+          <textarea maxLength={4000} name="medicalNotes" onChange={update("medicalNotes")} rows={2} value={details.medicalNotes} />
         </label>
       </fieldset>
 
@@ -260,15 +331,19 @@ export function CampRegistrationForm({
         </legend>
         <div className="camp-grid">
           <label>
-            Parent or guardian name
+            Primary guardian name
             <input autoComplete="name" maxLength={200} name="guardianName" onChange={update("guardianName")} required value={details.guardianName} />
           </label>
           <label>
-            Parent or guardian phone
+            Primary guardian mobile phone
             <input autoComplete="tel" maxLength={40} name="guardianPhone" onChange={update("guardianPhone")} required type="tel" value={details.guardianPhone} />
           </label>
           <label>
-            Emergency contact name
+            Primary guardian email
+            <input autoComplete="email" maxLength={254} name="guardianEmail" onChange={update("guardianEmail")} required type="email" value={details.guardianEmail} />
+          </label>
+          <label>
+            Emergency contact name <span>(not the primary guardian)</span>
             <input autoComplete="off" maxLength={200} name="emergencyName" onChange={update("emergencyName")} required value={details.emergencyName} />
           </label>
           <label>
@@ -281,8 +356,8 @@ export function CampRegistrationForm({
           </label>
         </div>
         <label>
-          Who else may pick up your camper? <span>(names and relationships; staff will check ID)</span>
-          <textarea maxLength={2000} name="authorizedPickups" onChange={update("authorizedPickups")} rows={2} value={details.authorizedPickups} />
+          Authorized pick-up list <span>(everyone allowed to collect your camper, with relationships; staff will check ID)</span>
+          <textarea maxLength={2000} name="authorizedPickups" onChange={update("authorizedPickups")} required rows={2} value={details.authorizedPickups} />
         </label>
         <label className="check-label">
           <input
@@ -293,6 +368,31 @@ export function CampRegistrationForm({
             value="yes"
           />
           Allens Lane may share photos of my camper&apos;s artwork and camp activities.
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>
+          <span className="camp-step">5</span> Documents
+        </legend>
+        <CamperDocumentUploads
+          accountId={accountId}
+          key={camperId || "new"}
+          kindsOnFile={selectedCamper?.documentKinds ?? []}
+        />
+      </fieldset>
+
+      <fieldset>
+        <legend>
+          <span className="camp-step">6</span> About your camper
+        </legend>
+        <label>
+          Friend requests <span>(optional — friends you&apos;d like your camper grouped with)</span>
+          <input maxLength={500} name="friendRequests" onChange={update("friendRequests")} value={details.friendRequests} />
+        </label>
+        <label>
+          Behavioral notes <span>(optional — triggers, or soothing techniques that work best)</span>
+          <textarea maxLength={2000} name="behavioralNotes" onChange={update("behavioralNotes")} rows={3} value={details.behavioralNotes} />
         </label>
       </fieldset>
 
@@ -327,5 +427,36 @@ export function CampRegistrationForm({
         </button>
       </div>
     </form>
+  );
+}
+
+function YesNoQuestion({
+  label,
+  name,
+  value,
+  onChange,
+}: {
+  label: string;
+  name: string;
+  value: "" | "yes" | "no";
+  onChange: (answer: "yes" | "no") => void;
+}) {
+  return (
+    <div className="camp-yes-no" role="radiogroup" aria-label={label}>
+      <span>{label}</span>
+      {(["yes", "no"] as const).map((answer) => (
+        <label className="check-label" key={answer}>
+          <input
+            checked={value === answer}
+            name={name}
+            onChange={() => onChange(answer)}
+            required
+            type="radio"
+            value={answer}
+          />
+          {answer === "yes" ? "Yes" : "No"}
+        </label>
+      ))}
+    </div>
   );
 }

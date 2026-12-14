@@ -236,3 +236,37 @@ a.camp-week-extra {
     position: static;
   }
 }
+.camp-yes-no {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+.camp-yes-no > span {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+.camp-yes-no .check-label {
+  margin: 0.25rem 0;
+}
+.camp-yes-no input {
+  width: auto;
+}
+.camp-documents {
+  display: grid;
+  gap: 1rem;
+}
+.camp-documents .small-note {
+  margin-top: 0;
+}
+.camp-document {
+  display: grid;
+  gap: 0.35rem;
+}
+.camp-document-status {
+  color: #3c6b43;
+  font-size: 0.85rem;
+}
+.camp-document-status.is-missing {
+  color: var(--red);
+}

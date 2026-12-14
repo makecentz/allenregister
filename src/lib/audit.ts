@@ -29,6 +29,7 @@ export const AUDIT_AREAS: Record<string, string> = {
   scholarships: "Scholarships",
   payment_plans: "Payment plans",
   camper_profiles: "Camper forms",
+  camper_documents: "Camper documents",
 };
 
 const NAME_FIELDS = ["title", "name", "full_name", "code", "ticket_code", "recipient_name"];

@@ -1,38 +1,70 @@
 // Shared pieces of the summer camp registration form. Pure functions only, so
 // they can run in the browser, in server actions and in unit tests.
 
+export type YesNo = "" | "yes" | "no";
+
 export type CamperDetails = {
-  schoolGrade: string;
+  gender: string;
+  completedSchoolYear: YesNo;
+  gradeCompleted: string;
+  pottyTrained: YesNo;
   tshirtSize: string;
   allergies: string;
-  medications: string;
+  requiresMedication: YesNo;
+  medicationName: string;
+  medicationDosage: string;
+  medicationFrequency: string;
+  medicationInstructions: string;
+  physicianName: string;
+  physicianPhone: string;
   medicalNotes: string;
   guardianName: string;
   guardianPhone: string;
+  guardianEmail: string;
   emergencyName: string;
   emergencyRelationship: string;
   emergencyPhone: string;
   authorizedPickups: string;
+  friendRequests: string;
+  behavioralNotes: string;
   photoPermission: boolean;
 };
 
 export const EMPTY_CAMPER_DETAILS: CamperDetails = {
-  schoolGrade: "",
+  gender: "",
+  completedSchoolYear: "",
+  gradeCompleted: "",
+  pottyTrained: "",
   tshirtSize: "",
   allergies: "",
-  medications: "",
+  requiresMedication: "",
+  medicationName: "",
+  medicationDosage: "",
+  medicationFrequency: "",
+  medicationInstructions: "",
+  physicianName: "",
+  physicianPhone: "",
   medicalNotes: "",
   guardianName: "",
   guardianPhone: "",
+  guardianEmail: "",
   emergencyName: "",
   emergencyRelationship: "",
   emergencyPhone: "",
   authorizedPickups: "",
+  friendRequests: "",
+  behavioralNotes: "",
   photoPermission: false,
 };
 
-export const SCHOOL_GRADES = [
-  "Pre-K",
+// Campers must be 5 to 12 years old on the first day of their camp week.
+export const CAMP_MIN_AGE = 5;
+export const CAMP_MAX_AGE = 12;
+
+export const GENDERS = ["Girl", "Boy", "Non-binary", "Prefer not to say"];
+
+// Last full grade the camper finished (K through 6th).
+export const GRADES_COMPLETED = [
   "Kindergarten",
   "1st grade",
   "2nd grade",
@@ -40,8 +72,6 @@ export const SCHOOL_GRADES = [
   "4th grade",
   "5th grade",
   "6th grade",
-  "7th grade",
-  "8th grade",
 ];
 
 export const TSHIRT_SIZES = [
@@ -55,53 +85,138 @@ export const TSHIRT_SIZES = [
   "Adult L",
 ];
 
+// Documents families upload with the camp form, like a school enrollment
+// packet. Required ones must be on file for the camper before they can
+// register; once uploaded they carry over to the next registration.
+export const CAMPER_DOCUMENT_KINDS = [
+  { kind: "immunization_record", label: "Immunization record", required: true },
+  { kind: "health_form", label: "Physical exam / health form (signed by a doctor)", required: true },
+  { kind: "proof_of_age", label: "Proof of age (birth certificate or passport)", required: false },
+] as const;
+
+export type CamperDocumentKind = (typeof CAMPER_DOCUMENT_KINDS)[number]["kind"];
+
+export const CAMPER_DOCUMENT_BUCKET = "camper-documents";
+export const CAMPER_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const CAMPER_DOCUMENT_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic"];
+
+export function isCamperDocumentKind(kind: string): kind is CamperDocumentKind {
+  return CAMPER_DOCUMENT_KINDS.some((entry) => entry.kind === kind);
+}
+
+// Families upload into a folder named after their account; the file name
+// starts with a random id so uploads never collide.
+export function camperDocumentPathOk(path: string, accountId: string) {
+  const prefix = `${accountId}/`;
+  return (
+    path.startsWith(prefix) &&
+    /^[0-9a-f-]{36}--[^/]{1,130}$/.test(path.slice(prefix.length))
+  );
+}
+
+export function camperDocumentDisplayName(path: string) {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  const cut = name.indexOf("--");
+  return cut >= 0 ? name.slice(cut + 2) : name;
+}
+
+// Required documents the camper still needs, given the kinds already on file.
+export function missingCamperDocuments(kindsOnFile: Iterable<string>) {
+  const have = new Set(kindsOnFile);
+  return CAMPER_DOCUMENT_KINDS.filter((entry) => entry.required && !have.has(entry.kind));
+}
+
 export type CamperProfileRow = {
   participant_id: string;
-  school_grade: string | null;
+  gender: string | null;
+  completed_school_year: boolean | null;
+  grade_completed: string | null;
+  potty_trained: boolean | null;
   tshirt_size: string | null;
   allergies: string | null;
-  medications: string | null;
+  requires_medication: boolean | null;
+  medication_name: string | null;
+  medication_dosage: string | null;
+  medication_frequency: string | null;
+  medication_instructions: string | null;
+  physician_name: string | null;
+  physician_phone: string | null;
   medical_notes: string | null;
   guardian_name: string;
   guardian_phone: string;
+  guardian_email: string | null;
   emergency_name: string;
   emergency_relationship: string | null;
   emergency_phone: string;
   authorized_pickups: string | null;
+  friend_requests: string | null;
+  behavioral_notes: string | null;
   photo_permission: boolean;
 };
 
+export const CAMPER_PROFILE_COLUMNS =
+  "participant_id,gender,completed_school_year,grade_completed,potty_trained,tshirt_size,allergies,requires_medication,medication_name,medication_dosage,medication_frequency,medication_instructions,physician_name,physician_phone,medical_notes,guardian_name,guardian_phone,guardian_email,emergency_name,emergency_relationship,emergency_phone,authorized_pickups,friend_requests,behavioral_notes,photo_permission";
+
+const yesNo = (value: boolean | null): YesNo => (value === null ? "" : value ? "yes" : "no");
+
 export function camperDetailsFromRow(row: CamperProfileRow): CamperDetails {
   return {
-    schoolGrade: row.school_grade ?? "",
+    gender: row.gender ?? "",
+    completedSchoolYear: yesNo(row.completed_school_year),
+    gradeCompleted: row.grade_completed ?? "",
+    pottyTrained: yesNo(row.potty_trained),
     tshirtSize: row.tshirt_size ?? "",
     allergies: row.allergies ?? "",
-    medications: row.medications ?? "",
+    requiresMedication: yesNo(row.requires_medication),
+    medicationName: row.medication_name ?? "",
+    medicationDosage: row.medication_dosage ?? "",
+    medicationFrequency: row.medication_frequency ?? "",
+    medicationInstructions: row.medication_instructions ?? "",
+    physicianName: row.physician_name ?? "",
+    physicianPhone: row.physician_phone ?? "",
     medicalNotes: row.medical_notes ?? "",
     guardianName: row.guardian_name,
     guardianPhone: row.guardian_phone,
+    guardianEmail: row.guardian_email ?? "",
     emergencyName: row.emergency_name,
     emergencyRelationship: row.emergency_relationship ?? "",
     emergencyPhone: row.emergency_phone,
     authorizedPickups: row.authorized_pickups ?? "",
+    friendRequests: row.friend_requests ?? "",
+    behavioralNotes: row.behavioral_notes ?? "",
     photoPermission: row.photo_permission,
   };
 }
 
 export function camperDetailsToRow(details: CamperDetails) {
   const blank = (value: string) => value.trim() || null;
+  const medicated = details.requiresMedication === "yes";
   return {
-    school_grade: blank(details.schoolGrade),
+    gender: blank(details.gender),
+    completed_school_year: details.completedSchoolYear === "" ? null : details.completedSchoolYear === "yes",
+    grade_completed: blank(details.gradeCompleted),
+    potty_trained: details.pottyTrained === "" ? null : details.pottyTrained === "yes",
     tshirt_size: blank(details.tshirtSize),
     allergies: blank(details.allergies),
-    medications: blank(details.medications),
+    requires_medication: details.requiresMedication === "" ? null : medicated,
+    medication_name: medicated ? blank(details.medicationName) : null,
+    medication_dosage: medicated ? blank(details.medicationDosage) : null,
+    medication_frequency: medicated ? blank(details.medicationFrequency) : null,
+    medication_instructions: medicated ? blank(details.medicationInstructions) : null,
+    // The old free-text medications answer is replaced by the fields above.
+    medications: null,
+    physician_name: blank(details.physicianName),
+    physician_phone: blank(details.physicianPhone),
     medical_notes: blank(details.medicalNotes),
     guardian_name: details.guardianName.trim(),
     guardian_phone: details.guardianPhone.trim(),
+    guardian_email: blank(details.guardianEmail.toLowerCase()),
     emergency_name: details.emergencyName.trim(),
     emergency_relationship: blank(details.emergencyRelationship),
     emergency_phone: details.emergencyPhone.trim(),
     authorized_pickups: blank(details.authorizedPickups),
+    friend_requests: blank(details.friendRequests),
+    behavioral_notes: blank(details.behavioralNotes),
     photo_permission: details.photoPermission,
   };
 }
@@ -110,39 +225,91 @@ function digits(phone: string) {
   return phone.replace(/\D/g, "");
 }
 
+function phoneOk(phone: string) {
+  const count = digits(phone).length;
+  return count >= 10 && count <= 15 && phone.trim().length <= 40;
+}
+
 // Returns the first problem with the camper details, or null when they can
 // be saved.
 export function camperDetailsProblem(details: CamperDetails) {
+  if (!details.gender.trim()) return "Choose the camper's gender.";
+  if (!details.completedSchoolYear)
+    return "Tell us whether the camper has completed one full year of school.";
+  if (details.completedSchoolYear !== "yes")
+    return "Campers must have completed at least one full year of school.";
+  if (!GRADES_COMPLETED.includes(details.gradeCompleted))
+    return "Choose the grade the camper has completed (Kindergarten through 6th grade).";
+  if (!details.pottyTrained) return "Tell us whether the camper is fully potty trained.";
+  if (details.pottyTrained !== "yes") return "Campers must be fully potty trained.";
+
   if (!details.guardianName.trim() || !details.guardianPhone.trim())
-    return "Enter the parent or guardian's name and phone number.";
+    return "Enter the primary guardian's name and mobile phone number.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.guardianEmail.trim()) || details.guardianEmail.length > 254)
+    return "Enter a valid email address for the primary guardian.";
   if (!details.emergencyName.trim() || !details.emergencyPhone.trim())
     return "Enter an emergency contact's name and phone number.";
-  for (const phone of [details.guardianPhone, details.emergencyPhone]) {
-    const count = digits(phone).length;
-    if (count < 10 || count > 15 || phone.trim().length > 40)
-      return "Enter phone numbers with an area code, like 215-555-0123.";
-  }
+  for (const phone of [details.guardianPhone, details.emergencyPhone])
+    if (!phoneOk(phone)) return "Enter phone numbers with an area code, like 215-555-0123.";
   if (
-    digits(details.guardianPhone) === digits(details.emergencyPhone) &&
-    details.guardianName.trim().toLowerCase() ===
-      details.emergencyName.trim().toLowerCase()
+    details.guardianName.trim().toLowerCase() === details.emergencyName.trim().toLowerCase() ||
+    digits(details.guardianPhone) === digits(details.emergencyPhone)
   )
-    return "Please give an emergency contact other than the parent or guardian.";
+    return "The emergency contact must be someone other than the primary guardian, with a different phone number.";
+  if (!details.authorizedPickups.trim())
+    return "List everyone allowed to pick up the camper (include yourself).";
+
+  if (!details.allergies.trim()) return "List the camper's allergies, or write \"None\".";
+  if (!details.requiresMedication)
+    return "Tell us whether the camper will need medication during camp.";
+  if (
+    details.requiresMedication === "yes" &&
+    (!details.medicationName.trim() || !details.medicationDosage.trim() || !details.medicationFrequency.trim())
+  )
+    return "Enter the medication name, dosage and when it's given.";
+  if (!details.physicianName.trim() || !details.physicianPhone.trim())
+    return "Enter the camper's doctor's name and phone number.";
+  if (!phoneOk(details.physicianPhone))
+    return "Enter phone numbers with an area code, like 215-555-0123.";
+
   const limits: [keyof CamperDetails, number, string][] = [
-    ["schoolGrade", 40, "Grade"],
+    ["gender", 40, "Gender"],
+    ["gradeCompleted", 40, "Grade"],
     ["tshirtSize", 20, "T-shirt size"],
     ["allergies", 2000, "Allergies"],
-    ["medications", 2000, "Medications"],
+    ["medicationName", 200, "Medication name"],
+    ["medicationDosage", 200, "Dosage"],
+    ["medicationFrequency", 200, "Frequency"],
+    ["medicationInstructions", 2000, "Administration instructions"],
+    ["physicianName", 200, "Doctor's name"],
     ["medicalNotes", 4000, "Medical notes"],
-    ["guardianName", 200, "Parent or guardian name"],
+    ["guardianName", 200, "Guardian name"],
     ["emergencyName", 200, "Emergency contact name"],
     ["emergencyRelationship", 100, "Relationship"],
     ["authorizedPickups", 2000, "Authorized pickups"],
+    ["friendRequests", 500, "Friend requests"],
+    ["behavioralNotes", 2000, "Behavioral notes"],
   ];
   for (const [key, max, label] of limits) {
     const value = details[key];
     if (typeof value === "string" && value.length > max)
       return `${label} must be ${max} characters or fewer.`;
+  }
+  return null;
+}
+
+// Checks the camper is 5–12 on the first day of each chosen week.
+export function campAgeProblem(
+  birthDate: string | null,
+  weeks: { title: string; starts_on: string | null }[],
+) {
+  if (!birthDate) return "Add the camper's date of birth in your account before registering.";
+  for (const week of weeks) {
+    if (!week.starts_on) continue;
+    const age = ageOn(birthDate, week.starts_on);
+    if (age === null) continue;
+    if (age < CAMP_MIN_AGE || age > CAMP_MAX_AGE)
+      return `Campers must be ${CAMP_MIN_AGE} to ${CAMP_MAX_AGE} years old when camp starts. This camper will be ${age} on the first day of ${week.title}.`;
   }
   return null;
 }
