@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { updateCampYear } from "@/app/admin/actions";
 import { AdminCampYearForm } from "@/components/admin-camp-year-form";
+import { CampRosterSection } from "@/components/camp-roster-section";
+import { loadCampYearRosters } from "@/lib/camp-roster-data";
 import { CAMP_YEAR_COLUMNS, aftercarePriceCents, formatDateRange, type CampYear } from "@/lib/camp";
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/staff-access";
@@ -16,10 +18,10 @@ export default async function CampYearPage({
   searchParams,
 }: {
   params: Promise<{ seasonId: string }>;
-  searchParams: Promise<{ message?: string; error?: string }>;
+  searchParams: Promise<{ message?: string; error?: string; week?: string; group?: string; include?: string }>;
 }) {
   const { seasonId } = await params;
-  const { message, error } = await searchParams;
+  const { message, error, week, group, include } = await searchParams;
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
@@ -37,6 +39,12 @@ export default async function CampYearPage({
   const { data: registrations } = ids.length
     ? await supabase.from("registrations").select("catalog_item_id,status").in("catalog_item_id", ids).eq("status", "confirmed")
     : { data: [] };
+  const roster = await loadCampYearRosters(supabase, seasonId, {
+    weekId: week || undefined,
+    ageGroup: group || undefined,
+    includeUnpaid: include === "unpaid",
+    includeEmpty: true,
+  });
   const confirmed = new Map<string, number>();
   for (const row of registrations ?? []) confirmed.set(row.catalog_item_id, (confirmed.get(row.catalog_item_id) ?? 0) + 1);
 
@@ -86,6 +94,7 @@ export default async function CampYearPage({
           <p className="admin-empty">No weeks in this camp year yet. Use Add week to create the first one.</p>
         )}
       </section>
+      <CampRosterSection filter={{ week, group, include }} groups={roster.groups} seasonId={seasonId} weeks={roster.weeks} />
       <h2 className="admin-section-title">Camp year details</h2>
       <p className="small-note">These details appear at the top of the public camp page while this is the current camp year.</p>
       <AdminCampYearForm action={updateCampYear} year={year as CampYear} />
