@@ -6,6 +6,7 @@ import { submitCampRegistration, type CampFormState } from "@/app/camp/actions";
 import { CamperDocumentUploads } from "@/components/camper-document-uploads";
 import {
   CAMP_MAX_AGE,
+  CAMP_AGE_GROUPS,
   CAMP_MIN_AGE,
   EMPTY_CAMPER_DETAILS,
   GENDERS,
@@ -172,6 +173,17 @@ export function CampRegistrationForm({
         )}
         <div className="camp-grid">
           <label>
+            Select the campers age group
+            <select name="ageGroup" onChange={update("ageGroup")} required value={details.ageGroup}>
+              <option value="">Choose an age group</option>
+              {CAMP_AGE_GROUPS.map((group) => (
+                <option key={group} value={group}>
+                  Ages {group}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             Gender
             <select name="gender" onChange={update("gender")} required value={details.gender}>
               <option value="">Choose one</option>
@@ -236,7 +248,7 @@ export function CampRegistrationForm({
                   <span>
                     <strong>{week.title}</strong>
                     <small>
-                      {[week.schedule, week.ageRange].filter(Boolean).join(" · ")}
+                      {week.schedule}
                     </small>
                   </span>
                   <b>{week.waitlistOnly ? "Full" : formatCents(week.priceCents)}</b>

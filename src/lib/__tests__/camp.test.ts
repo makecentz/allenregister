@@ -13,6 +13,7 @@ import {
 
 const complete = {
   ...EMPTY_CAMPER_DETAILS,
+  ageGroup: "5-6",
   gender: "Girl",
   completedSchoolYear: "yes" as const,
   gradeCompleted: "Kindergarten",
@@ -49,6 +50,8 @@ describe("camperDetailsProblem", () => {
   });
   it("requires the eligibility answers", () => {
     expect(camperDetailsProblem({ ...complete, gender: "" })).toMatch(/gender/);
+    expect(camperDetailsProblem({ ...complete, ageGroup: "" })).toMatch(/age group/);
+    expect(camperDetailsProblem({ ...complete, ageGroup: "13-14" })).toMatch(/age group/);
     expect(camperDetailsProblem({ ...complete, completedSchoolYear: "" })).toMatch(/full year/);
     expect(camperDetailsProblem({ ...complete, completedSchoolYear: "no" })).toMatch(/must have completed/);
     expect(camperDetailsProblem({ ...complete, gradeCompleted: "Pre-K" })).toMatch(/grade/);

@@ -187,6 +187,7 @@ export default async function AdminCampersPage({
                       <small>
                         {[
                           age !== null ? `Age ${age}` : null,
+                          profile?.age_group ? `Group ${profile.age_group}` : null,
                           profile?.gender,
                           profile?.grade_completed
                             ? `Completed ${profile.grade_completed}`

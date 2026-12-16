@@ -31,6 +31,7 @@ function yesNo(formData: FormData, key: string): YesNo {
 
 function camperDetails(formData: FormData): CamperDetails {
   return {
+    ageGroup: value(formData, "ageGroup"),
     gender: value(formData, "gender"),
     completedSchoolYear: yesNo(formData, "completedSchoolYear"),
     gradeCompleted: value(formData, "gradeCompleted"),
