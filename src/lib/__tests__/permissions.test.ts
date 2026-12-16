@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { can, PERMISSION_KEYS, permissionLabel, roleLabel, type StaffAccess } from "@/lib/permissions";
 
@@ -11,9 +11,14 @@ const admin = (permissions: StaffAccess["permissions"]): StaffAccess => ({
 
 describe("admin permissions", () => {
   it("matches the list the database enforces", () => {
-    const sql = readFileSync("supabase/migrations/20261201180000_create_staff_permissions.sql", "utf8");
-    const block = sql.split("insert into public.staff_permission_types")[1].split(";")[0];
-    const keys = [...block.matchAll(/\('([a-z_]+)',/g)].map((match) => match[1]);
+    const keys = readdirSync("supabase/migrations")
+      .filter((file) => file.endsWith(".sql"))
+      .flatMap((file) =>
+        readFileSync(`supabase/migrations/${file}`, "utf8")
+          .split("insert into public.staff_permission_types")
+          .slice(1)
+          .flatMap((block) => [...block.split(";")[0].matchAll(/\('([a-z_]+)',/g)].map((match) => match[1])),
+      );
     expect([...keys].sort()).toEqual([...PERMISSION_KEYS].sort());
   });
 

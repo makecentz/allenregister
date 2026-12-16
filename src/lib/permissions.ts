@@ -61,6 +61,7 @@ export const PERMISSION_GROUPS = [
     title: "Oversight",
     permissions: [
       { key: "reports", label: "Reports", help: "Sales and registration reports and CSV downloads." },
+      { key: "report_builder", label: "Custom report builder", help: "Build, save and print reports from any table in the database." },
       { key: "audit_log", label: "Audit log", help: "See who changed what, including admin access changes." },
     ],
   },
