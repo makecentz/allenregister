@@ -34,3 +34,13 @@ select tests.throws($$insert into camper_documents (participant_id, account_id, 
    '00000000-0000-0000-0000-00000000000b/11111111-2222-3333-4444-555555555558--x.pdf')$$,
   'row-level security|violates', 'nobody can attach documents to another family''s child');
 reset role;
+
+-- Summer 2027 weeks: eight Monday–Friday weeks, June 14 to August 6.
+select tests.eq((select count(*) from catalog_items where slug like 'summer-camp-2027-week-%'), 8::bigint,
+  'eight summer 2027 camp weeks are listed');
+select tests.eq((select max(ends_on)::text from catalog_items where slug like 'summer-camp-2027-week-%'), '2027-08-06',
+  'the last camp day is August 6');
+select tests.eq((select count(*) from catalog_items where slug like 'summer-camp-2027-week-%'
+  and (extract(isodow from starts_on) <> 1 or extract(isodow from ends_on) <> 5 or price_cents <> 45000
+    or (metadata->>'aftercare_price_cents')::int <> 10000)), 0::bigint,
+  'every week runs Monday to Friday at $450 with $100 aftercare');
