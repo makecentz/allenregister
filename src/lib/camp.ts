@@ -4,6 +4,7 @@
 export type YesNo = "" | "yes" | "no";
 
 export type CamperDetails = {
+  ageGroup: string;
   gender: string;
   completedSchoolYear: YesNo;
   gradeCompleted: string;
@@ -30,6 +31,7 @@ export type CamperDetails = {
 };
 
 export const EMPTY_CAMPER_DETAILS: CamperDetails = {
+  ageGroup: "",
   gender: "",
   completedSchoolYear: "",
   gradeCompleted: "",
@@ -58,6 +60,9 @@ export const EMPTY_CAMPER_DETAILS: CamperDetails = {
 // Campers must be 5 to 12 years old on the first day of their camp week.
 export const CAMP_MIN_AGE = 5;
 export const CAMP_MAX_AGE = 12;
+
+// Camp groups children by age for rosters.
+export const CAMP_AGE_GROUPS = ["5-6", "7-8", "9-10", "11-12"];
 
 export const GENDERS = ["Girl", "Boy", "Non-binary", "Prefer not to say"];
 
@@ -115,6 +120,7 @@ export function missingCamperDocuments(kindsOnFile: Iterable<string>) {
 
 export type CamperProfileRow = {
   participant_id: string;
+  age_group: string | null;
   gender: string | null;
   completed_school_year: boolean | null;
   grade_completed: string | null;
@@ -141,12 +147,13 @@ export type CamperProfileRow = {
 };
 
 export const CAMPER_PROFILE_COLUMNS =
-  "participant_id,gender,completed_school_year,grade_completed,potty_trained,allergies,requires_medication,medication_name,medication_dosage,medication_frequency,medication_instructions,physician_name,physician_phone,medical_notes,guardian_name,guardian_phone,guardian_email,emergency_name,emergency_relationship,emergency_phone,authorized_pickups,friend_requests,behavioral_notes,photo_permission";
+  "participant_id,age_group,gender,completed_school_year,grade_completed,potty_trained,allergies,requires_medication,medication_name,medication_dosage,medication_frequency,medication_instructions,physician_name,physician_phone,medical_notes,guardian_name,guardian_phone,guardian_email,emergency_name,emergency_relationship,emergency_phone,authorized_pickups,friend_requests,behavioral_notes,photo_permission";
 
 const yesNo = (value: boolean | null): YesNo => (value === null ? "" : value ? "yes" : "no");
 
 export function camperDetailsFromRow(row: CamperProfileRow): CamperDetails {
   return {
+    ageGroup: row.age_group ?? "",
     gender: row.gender ?? "",
     completedSchoolYear: yesNo(row.completed_school_year),
     gradeCompleted: row.grade_completed ?? "",
@@ -177,6 +184,7 @@ export function camperDetailsToRow(details: CamperDetails) {
   const blank = (value: string) => value.trim() || null;
   const medicated = details.requiresMedication === "yes";
   return {
+    age_group: blank(details.ageGroup),
     gender: blank(details.gender),
     completed_school_year: details.completedSchoolYear === "" ? null : details.completedSchoolYear === "yes",
     grade_completed: blank(details.gradeCompleted),
@@ -217,6 +225,7 @@ function phoneOk(phone: string) {
 // Returns the first problem with the camper details, or null when they can
 // be saved.
 export function camperDetailsProblem(details: CamperDetails) {
+  if (!CAMP_AGE_GROUPS.includes(details.ageGroup)) return "Select the camper's age group.";
   if (!details.gender.trim()) return "Choose the camper's gender.";
   if (!details.completedSchoolYear)
     return "Tell us whether the camper has completed one full year of school.";

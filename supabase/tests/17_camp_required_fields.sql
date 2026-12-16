@@ -44,3 +44,9 @@ select tests.eq((select count(*) from catalog_items where slug like 'summer-camp
   and (extract(isodow from starts_on) <> 1 or extract(isodow from ends_on) <> 5 or price_cents <> 45000
     or (metadata->>'aftercare_price_cents')::int <> 10000)), 0::bigint,
   'every week runs Monday to Friday at $450 with $100 aftercare');
+
+-- Age groups for rosters.
+update camper_profiles set age_group = '7-8' where participant_id = '20000000-0000-0000-0000-000000000001';
+select tests.eq((select age_group from camper_profiles where participant_id = '20000000-0000-0000-0000-000000000001'), '7-8',
+  'a camper''s age group is saved');
+select tests.throws($$update camper_profiles set age_group = '13-14'$$, 'check constraint|violates', 'only the four age groups are allowed');
