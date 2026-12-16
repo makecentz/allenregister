@@ -114,7 +114,6 @@ export default async function CampPage({
             <div className="featured-event-copy">
               <h2>{featuredWeek.title}</h2>
               {featuredWeek.schedule && <p className="featured-event-date">{featuredWeek.schedule}</p>}
-              {featuredWeek.ageRange && <p>{featuredWeek.ageRange}</p>}
               {featuredCamp.short_description && <p>{featuredCamp.short_description}</p>}
               <p><strong>{featuredWeek.waitlistOnly ? "Waitlist" : formatPrice(featuredWeek.priceCents)}</strong></p>
               <div className="camp-feature-actions">
