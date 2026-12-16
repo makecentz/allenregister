@@ -191,7 +191,6 @@ export default async function AdminCampersPage({
                           profile?.grade_completed
                             ? `Completed ${profile.grade_completed}`
                             : profile?.school_grade,
-                          profile?.tshirt_size ? `Shirt ${profile.tshirt_size}` : null,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -263,7 +262,7 @@ export default async function AdminCampersPage({
                       {profile ? (
                         <>
                           <p><b>Pickup:</b> {profile.authorized_pickups ?? "Guardian only"}</p>
-                          <p><b>Photos:</b> {profile.photo_permission ? "Yes" : "No photos"}</p>
+                          <p><b>Photos:</b> {profile.photo_permission ? "Allowed" : "Do not allow"}</p>
                           {profile.friend_requests ? <p><b>Friends:</b> {profile.friend_requests}</p> : null}
                         </>
                       ) : null}

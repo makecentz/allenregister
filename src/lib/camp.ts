@@ -8,7 +8,6 @@ export type CamperDetails = {
   completedSchoolYear: YesNo;
   gradeCompleted: string;
   pottyTrained: YesNo;
-  tshirtSize: string;
   allergies: string;
   requiresMedication: YesNo;
   medicationName: string;
@@ -27,7 +26,7 @@ export type CamperDetails = {
   authorizedPickups: string;
   friendRequests: string;
   behavioralNotes: string;
-  photoPermission: boolean;
+  photoPermission: YesNo;
 };
 
 export const EMPTY_CAMPER_DETAILS: CamperDetails = {
@@ -35,7 +34,6 @@ export const EMPTY_CAMPER_DETAILS: CamperDetails = {
   completedSchoolYear: "",
   gradeCompleted: "",
   pottyTrained: "",
-  tshirtSize: "",
   allergies: "",
   requiresMedication: "",
   medicationName: "",
@@ -54,7 +52,7 @@ export const EMPTY_CAMPER_DETAILS: CamperDetails = {
   authorizedPickups: "",
   friendRequests: "",
   behavioralNotes: "",
-  photoPermission: false,
+  photoPermission: "",
 };
 
 // Campers must be 5 to 12 years old on the first day of their camp week.
@@ -72,17 +70,6 @@ export const GRADES_COMPLETED = [
   "4th grade",
   "5th grade",
   "6th grade",
-];
-
-export const TSHIRT_SIZES = [
-  "Youth XS",
-  "Youth S",
-  "Youth M",
-  "Youth L",
-  "Youth XL",
-  "Adult S",
-  "Adult M",
-  "Adult L",
 ];
 
 // Documents families upload with the camp form, like a school enrollment
@@ -132,7 +119,6 @@ export type CamperProfileRow = {
   completed_school_year: boolean | null;
   grade_completed: string | null;
   potty_trained: boolean | null;
-  tshirt_size: string | null;
   allergies: string | null;
   requires_medication: boolean | null;
   medication_name: string | null;
@@ -155,7 +141,7 @@ export type CamperProfileRow = {
 };
 
 export const CAMPER_PROFILE_COLUMNS =
-  "participant_id,gender,completed_school_year,grade_completed,potty_trained,tshirt_size,allergies,requires_medication,medication_name,medication_dosage,medication_frequency,medication_instructions,physician_name,physician_phone,medical_notes,guardian_name,guardian_phone,guardian_email,emergency_name,emergency_relationship,emergency_phone,authorized_pickups,friend_requests,behavioral_notes,photo_permission";
+  "participant_id,gender,completed_school_year,grade_completed,potty_trained,allergies,requires_medication,medication_name,medication_dosage,medication_frequency,medication_instructions,physician_name,physician_phone,medical_notes,guardian_name,guardian_phone,guardian_email,emergency_name,emergency_relationship,emergency_phone,authorized_pickups,friend_requests,behavioral_notes,photo_permission";
 
 const yesNo = (value: boolean | null): YesNo => (value === null ? "" : value ? "yes" : "no");
 
@@ -165,7 +151,6 @@ export function camperDetailsFromRow(row: CamperProfileRow): CamperDetails {
     completedSchoolYear: yesNo(row.completed_school_year),
     gradeCompleted: row.grade_completed ?? "",
     pottyTrained: yesNo(row.potty_trained),
-    tshirtSize: row.tshirt_size ?? "",
     allergies: row.allergies ?? "",
     requiresMedication: yesNo(row.requires_medication),
     medicationName: row.medication_name ?? "",
@@ -184,7 +169,7 @@ export function camperDetailsFromRow(row: CamperProfileRow): CamperDetails {
     authorizedPickups: row.authorized_pickups ?? "",
     friendRequests: row.friend_requests ?? "",
     behavioralNotes: row.behavioral_notes ?? "",
-    photoPermission: row.photo_permission,
+    photoPermission: row.photo_permission ? "yes" : "no",
   };
 }
 
@@ -196,7 +181,6 @@ export function camperDetailsToRow(details: CamperDetails) {
     completed_school_year: details.completedSchoolYear === "" ? null : details.completedSchoolYear === "yes",
     grade_completed: blank(details.gradeCompleted),
     potty_trained: details.pottyTrained === "" ? null : details.pottyTrained === "yes",
-    tshirt_size: blank(details.tshirtSize),
     allergies: blank(details.allergies),
     requires_medication: details.requiresMedication === "" ? null : medicated,
     medication_name: medicated ? blank(details.medicationName) : null,
@@ -217,7 +201,7 @@ export function camperDetailsToRow(details: CamperDetails) {
     authorized_pickups: blank(details.authorizedPickups),
     friend_requests: blank(details.friendRequests),
     behavioral_notes: blank(details.behavioralNotes),
-    photo_permission: details.photoPermission,
+    photo_permission: details.photoPermission === "yes",
   };
 }
 
@@ -259,7 +243,14 @@ export function camperDetailsProblem(details: CamperDetails) {
   if (!details.authorizedPickups.trim())
     return "List everyone allowed to pick up the camper (include yourself).";
 
-  if (!details.allergies.trim()) return "List the camper's allergies, or write \"None\".";
+  if (!details.emergencyRelationship.trim())
+    return "Enter the emergency contact's relationship to the camper.";
+  if (!details.photoPermission)
+    return "Choose whether Allens Lane may share photos of your camper.";
+
+  if (!details.allergies.trim()) return "List the camper's allergies, or write N/A.";
+  if (!details.medicalNotes.trim())
+    return "List any medical conditions or health concerns, or write N/A.";
   if (!details.requiresMedication)
     return "Tell us whether the camper will need medication during camp.";
   if (
@@ -275,7 +266,6 @@ export function camperDetailsProblem(details: CamperDetails) {
   const limits: [keyof CamperDetails, number, string][] = [
     ["gender", 40, "Gender"],
     ["gradeCompleted", 40, "Grade"],
-    ["tshirtSize", 20, "T-shirt size"],
     ["allergies", 2000, "Allergies"],
     ["medicationName", 200, "Medication name"],
     ["medicationDosage", 200, "Dosage"],

@@ -10,7 +10,6 @@ import {
   EMPTY_CAMPER_DETAILS,
   GENDERS,
   GRADES_COMPLETED,
-  TSHIRT_SIZES,
   type CamperDetails,
 } from "@/lib/camp";
 import { todayIso } from "@/lib/participant-validation";
@@ -190,15 +189,6 @@ export function CampRegistrationForm({
               ))}
             </select>
           </label>
-          <label>
-            T-shirt size <span>(optional)</span>
-            <select name="tshirtSize" onChange={update("tshirtSize")} value={details.tshirtSize}>
-              <option value="">Choose a size</option>
-              {TSHIRT_SIZES.map((size) => (
-                <option key={size}>{size}</option>
-              ))}
-            </select>
-          </label>
         </div>
         <YesNoQuestion
           label="Has your child completed one full year of school?"
@@ -222,7 +212,9 @@ export function CampRegistrationForm({
         <legend>
           <span className="camp-step">2</span> Camp weeks
         </legend>
-        <p className="small-note">Choose every week your camper will attend. Aftercare runs 3:30–5:30 PM.</p>
+        <p className="small-note">
+          Choose every week your camper will attend. Each week can add aftercare (3:30–5:30 PM).
+        </p>
         <div className="camp-weeks">
           {weeks.map((week) => {
             const checked = selectedWeeks.has(week.id);
@@ -275,11 +267,11 @@ export function CampRegistrationForm({
 
       <fieldset>
         <legend>
-          <span className="camp-step">3</span> Health
+          <span className="camp-step">3</span> Health <small className="camp-mandatory">Mandatory</small>
         </legend>
         <label>
-          Allergies <span>(food, environmental or medicine — write &quot;None&quot; if none)</span>
-          <textarea maxLength={2000} name="allergies" onChange={update("allergies")} required rows={2} value={details.allergies} />
+          Allergies <span>(food, environmental or medicine — required; write N/A if none)</span>
+          <textarea maxLength={2000} name="allergies" onChange={update("allergies")} placeholder="N/A" required rows={2} value={details.allergies} />
         </label>
         <YesNoQuestion
           label="Will your child need medication given during camp?"
@@ -320,14 +312,14 @@ export function CampRegistrationForm({
           </label>
         </div>
         <label>
-          Other medical notes <span>(optional)</span>
-          <textarea maxLength={4000} name="medicalNotes" onChange={update("medicalNotes")} rows={2} value={details.medicalNotes} />
+          Medical conditions or health concerns <span>(required; write N/A if none)</span>
+          <textarea maxLength={4000} name="medicalNotes" onChange={update("medicalNotes")} placeholder="N/A" required rows={2} value={details.medicalNotes} />
         </label>
       </fieldset>
 
       <fieldset>
         <legend>
-          <span className="camp-step">4</span> Contacts &amp; pickup
+          <span className="camp-step">4</span> Contacts &amp; pickup <small className="camp-mandatory">Mandatory</small>
         </legend>
         <div className="camp-grid">
           <label>
@@ -351,24 +343,21 @@ export function CampRegistrationForm({
             <input autoComplete="off" maxLength={40} name="emergencyPhone" onChange={update("emergencyPhone")} required type="tel" value={details.emergencyPhone} />
           </label>
           <label>
-            Relationship to camper <span>(optional)</span>
-            <input maxLength={100} name="emergencyRelationship" onChange={update("emergencyRelationship")} placeholder="Grandparent, neighbor…" value={details.emergencyRelationship} />
+            Emergency contact relationship to camper
+            <input maxLength={100} name="emergencyRelationship" onChange={update("emergencyRelationship")} placeholder="Grandparent, neighbor…" required value={details.emergencyRelationship} />
           </label>
         </div>
         <label>
           Authorized pick-up list <span>(everyone allowed to collect your camper, with relationships; staff will check ID)</span>
           <textarea maxLength={2000} name="authorizedPickups" onChange={update("authorizedPickups")} required rows={2} value={details.authorizedPickups} />
         </label>
-        <label className="check-label">
-          <input
-            checked={details.photoPermission}
-            name="photoPermission"
-            onChange={(event) => setDetails({ ...details, photoPermission: event.target.checked })}
-            type="checkbox"
-            value="yes"
-          />
-          Allens Lane may share photos of my camper&apos;s artwork and camp activities.
-        </label>
+        <YesNoQuestion
+          label="May Allens Lane share photos of your camper's artwork and camp activities?"
+          labels={{ yes: "Allow", no: "Do not allow" }}
+          name="photoPermission"
+          onChange={(answer) => setDetails((current) => ({ ...current, photoPermission: answer }))}
+          value={details.photoPermission}
+        />
       </fieldset>
 
       <fieldset>
@@ -418,10 +407,7 @@ export function CampRegistrationForm({
           </span>
           <strong>{formatCents(total)}</strong>
         </div>
-        <p className="small-note">
-          Next you&apos;ll pay for each week through secure checkout. Scholarships, promo codes, gift
-          certificates, account credit and payment plans are applied there.
-        </p>
+        <p className="small-note">Next you&apos;ll pay for each week through secure checkout.</p>
         <button className="button button-primary" disabled={pending || !selectedWeeks.size}>
           {pending ? "Saving…" : "Continue to payment"}
         </button>
@@ -432,11 +418,13 @@ export function CampRegistrationForm({
 
 function YesNoQuestion({
   label,
+  labels = { yes: "Yes", no: "No" },
   name,
   value,
   onChange,
 }: {
   label: string;
+  labels?: { yes: string; no: string };
   name: string;
   value: "" | "yes" | "no";
   onChange: (answer: "yes" | "no") => void;
@@ -454,7 +442,7 @@ function YesNoQuestion({
             type="radio"
             value={answer}
           />
-          {answer === "yes" ? "Yes" : "No"}
+          {labels[answer]}
         </label>
       ))}
     </div>

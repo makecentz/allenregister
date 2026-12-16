@@ -17,7 +17,9 @@ const complete = {
   completedSchoolYear: "yes" as const,
   gradeCompleted: "Kindergarten",
   pottyTrained: "yes" as const,
-  allergies: "None",
+  allergies: "N/A",
+  medicalNotes: "N/A",
+  photoPermission: "no" as const,
   requiresMedication: "no" as const,
   physicianName: "Dr. Kim",
   physicianPhone: "215-555-0123",
@@ -26,6 +28,7 @@ const complete = {
   guardianEmail: "pat@example.com",
   emergencyName: "Lee Rivera",
   emergencyPhone: "(215) 555-0199",
+  emergencyRelationship: "Aunt",
   authorizedPickups: "Pat Rivera (parent), Lee Rivera (aunt)",
 };
 
@@ -54,7 +57,10 @@ describe("camperDetailsProblem", () => {
   it("requires guardian email, pickups, allergies and a doctor", () => {
     expect(camperDetailsProblem({ ...complete, guardianEmail: "pat" })).toMatch(/email/);
     expect(camperDetailsProblem({ ...complete, authorizedPickups: "" })).toMatch(/pick up/);
-    expect(camperDetailsProblem({ ...complete, allergies: "" })).toMatch(/None/);
+    expect(camperDetailsProblem({ ...complete, allergies: "" })).toMatch(/N\/A/);
+    expect(camperDetailsProblem({ ...complete, medicalNotes: " " })).toMatch(/N\/A/);
+    expect(camperDetailsProblem({ ...complete, emergencyRelationship: "" })).toMatch(/relationship/);
+    expect(camperDetailsProblem({ ...complete, photoPermission: "" })).toMatch(/photos/);
     expect(camperDetailsProblem({ ...complete, physicianPhone: "" })).toMatch(/doctor/);
   });
   it("requires medication details when medication is needed", () => {
@@ -76,6 +82,8 @@ describe("camperDetailsToRow", () => {
     expect(row.allergies).toBeNull();
     expect(row.guardian_phone).toBe("215-555-0101");
     expect(row.potty_trained).toBe(true);
+    expect(row.photo_permission).toBe(false);
+    expect(camperDetailsToRow({ ...complete, photoPermission: "yes" }).photo_permission).toBe(true);
   });
   it("drops medication details when none is needed", () => {
     const row = camperDetailsToRow({ ...complete, requiresMedication: "no", medicationName: "Old" });

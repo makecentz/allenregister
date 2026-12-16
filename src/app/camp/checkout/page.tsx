@@ -1,16 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { beginRegistrationCheckout } from "@/app/checkout/actions";
-import {
-  AccountCreditField,
-  PaymentOptionField,
-  PromoCodeField,
-} from "@/components/checkout-fields";
+import { AccountCreditField } from "@/components/checkout-fields";
 import { SiteFrame } from "@/components/site-frame";
 import { accountCreditSummary } from "@/lib/account-credit";
 import { formatDateRange } from "@/lib/camp";
 import { formatPrice } from "@/lib/catalog";
-import { activeScholarshipPercent } from "@/lib/scholarships";
 import { createClient } from "@/lib/supabase/server";
 import "../camp.css";
 
@@ -54,10 +49,7 @@ export default async function CampCheckoutPage({
   const registrations = (data ?? []) as unknown as CampRegistrationRow[];
   const unpaid = registrations.filter((row) => row.status !== "confirmed");
   const confirmed = registrations.filter((row) => row.status === "confirmed");
-  const [scholarshipPercent, credit] = await Promise.all([
-    activeScholarshipPercent(supabase, user.sub),
-    accountCreditSummary(supabase, user.sub),
-  ]);
+  const credit = await accountCreditSummary(supabase, user.sub);
   const describe = (row: CampRegistrationRow) => {
     const item = row.catalog_items;
     const schedule =
@@ -87,11 +79,6 @@ export default async function CampCheckoutPage({
             {error}
           </p>
         ) : null}
-        {scholarshipPercent && unpaid.length ? (
-          <p className="scholarship-note">
-            Your {scholarshipPercent}% scholarship is applied automatically at checkout.
-          </p>
-        ) : null}
         {unpaid.length ? (
           <section className="camp-checkout-list" aria-label="Camp weeks to pay for">
             <p className="small-note">
@@ -108,13 +95,11 @@ export default async function CampCheckoutPage({
                 <form action={beginRegistrationCheckout}>
                   <input name="registrationId" type="hidden" value={row.id} />
                   <input name="returnTo" type="hidden" value="camp" />
-                  <PromoCodeField />
                   <label className="gift-code-field">
                     Gift certificate code <span>(optional)</span>
                     <input autoCapitalize="characters" name="giftCertificateCode" placeholder="ALAC-XXXX" />
                   </label>
                   <AccountCreditField availableCents={credit?.availableCents ?? null} />
-                  <PaymentOptionField priceCents={row.price_cents} />
                   <button className="button button-primary">Pay for this week</button>
                 </form>
               </article>

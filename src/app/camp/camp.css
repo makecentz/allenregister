@@ -270,3 +270,12 @@ a.camp-week-extra {
 .camp-document-status.is-missing {
   color: var(--red);
 }
+.camp-mandatory {
+  background: var(--red);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 0.2rem 0.45rem;
+  text-transform: uppercase;
+}

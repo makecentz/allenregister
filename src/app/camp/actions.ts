@@ -35,7 +35,6 @@ function camperDetails(formData: FormData): CamperDetails {
     completedSchoolYear: yesNo(formData, "completedSchoolYear"),
     gradeCompleted: value(formData, "gradeCompleted"),
     pottyTrained: yesNo(formData, "pottyTrained"),
-    tshirtSize: value(formData, "tshirtSize"),
     allergies: value(formData, "allergies"),
     requiresMedication: yesNo(formData, "requiresMedication"),
     medicationName: value(formData, "medicationName"),
@@ -54,7 +53,7 @@ function camperDetails(formData: FormData): CamperDetails {
     authorizedPickups: value(formData, "authorizedPickups"),
     friendRequests: value(formData, "friendRequests"),
     behavioralNotes: value(formData, "behavioralNotes"),
-    photoPermission: value(formData, "photoPermission") === "yes",
+    photoPermission: yesNo(formData, "photoPermission"),
   };
 }
 
