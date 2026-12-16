@@ -61,3 +61,7 @@ set role authenticated;
 select tests.throws($$insert into camp_seasons (year, title) values (2028, 'Summer Camp 2028')$$,
   'row-level security|violates', 'families cannot create camp years');
 reset role;
+
+-- The 2027 camp year carries the page heading, subtitle and image.
+select tests.eq((select page_title from camp_seasons where year = 2027), 'Make summer more creative.', 'the camp year keeps the page title');
+select tests.eq((select image_path is not null from camp_seasons where year = 2027), true, 'the camp year keeps an image');

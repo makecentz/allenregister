@@ -9,6 +9,8 @@ import { formatPrice, getPublishedCatalogItems } from "@/lib/catalog";
 import {
   aftercarePriceCents,
   CAMP_YEAR_COLUMNS,
+  DEFAULT_CAMP_PAGE_SUBTITLE,
+  DEFAULT_CAMP_PAGE_TITLE,
   CAMPER_PROFILE_COLUMNS,
   currentCampYear,
   type CampYear,
@@ -109,11 +111,8 @@ export default async function CampPage({
       <main className="catalog-page">
         <section className="catalog-intro">
           <p className="eyebrow">Summer camp</p>
-          <h1>Make summer more creative.</h1>
-          <p>
-            Allens Lane Summer Art Camp is a creative experience for campers
-            ages 5–12, with fresh workshops, mediums, and themes each week.
-          </p>
+          <h1>{campYear?.page_title || DEFAULT_CAMP_PAGE_TITLE}</h1>
+          <p>{campYear?.page_subtitle || DEFAULT_CAMP_PAGE_SUBTITLE}</p>
         </section>
         {campYear && featuredWeek ? (
           <section aria-label="This year's camp" className="featured-event has-artwork camp-feature">

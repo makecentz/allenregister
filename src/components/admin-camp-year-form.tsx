@@ -1,4 +1,6 @@
-import type { CampYear } from "@/lib/camp";
+import { FlyerUpload } from "@/components/flyer-upload";
+import { CAMP_ARTWORK } from "@/lib/camp-artwork";
+import { DEFAULT_CAMP_PAGE_SUBTITLE, DEFAULT_CAMP_PAGE_TITLE, type CampYear } from "@/lib/camp";
 
 // Details for a whole camp summer. These appear at the top of the public
 // camp page while this is the current camp year.
@@ -27,6 +29,14 @@ export function AdminCampYearForm({
         </label>
       </div>
       <label>
+        Page title <span>(the big heading on the public camp page)</span>
+        <input defaultValue={year?.page_title ?? DEFAULT_CAMP_PAGE_TITLE} maxLength={200} name="pageTitle" />
+      </label>
+      <label>
+        Page subtitle <span>(the line under the heading)</span>
+        <textarea defaultValue={year?.page_subtitle ?? DEFAULT_CAMP_PAGE_SUBTITLE} maxLength={1000} name="pageSubtitle" rows={2} />
+      </label>
+      <label>
         Camp name
         <input defaultValue={year?.title ?? ""} name="title" placeholder="Summer Camp 2027" required />
       </label>
@@ -48,16 +58,13 @@ export function AdminCampYearForm({
           <input defaultValue={year?.aftercare_text ?? "3:30 – 5:30 PM · weekly option"} name="afterCare" />
         </label>
       </div>
-      <label>
-        Image URL <span>(optional; the camp artwork is used if blank)</span>
-        <input defaultValue={year?.image_path ?? ""} name="imagePath" type="url" />
-      </label>
+      <FlyerUpload defaultUrl={year ? year.image_path : CAMP_ARTWORK} kind="camp" />
       <label>
         Short customer summary
         <textarea defaultValue={year?.short_description ?? ""} name="summary" rows={3} />
       </label>
       <label>
-        Full description
+        Camp description <span>(shown under the image; leave a blank line between paragraphs)</span>
         <textarea defaultValue={year?.description ?? ""} name="description" rows={8} />
       </label>
       <button className="button button-primary">{year ? "Save camp year" : "Create camp year"}</button>

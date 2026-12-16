@@ -11,10 +11,11 @@ export function FlyerUpload({
   kind = "event",
 }: {
   defaultUrl?: string | null;
-  kind?: "event" | "class";
+  kind?: "event" | "class" | "camp";
 }) {
   const isClass = kind === "class";
-  const assetName = isClass ? "image" : "flyer";
+  const isCamp = kind === "camp";
+  const assetName = isClass || isCamp ? "image" : "flyer";
   const [url, setUrl] = useState(defaultUrl ?? "");
   const [status, setStatus] = useState<"idle" | "uploading" | "error">("idle");
   const [message, setMessage] = useState("");
@@ -39,7 +40,7 @@ export function FlyerUpload({
       if (!put.ok) throw new Error("The image couldn't be uploaded. Please try again.");
       setUrl(result.publicUrl);
       setStatus("idle");
-      setMessage(`Image uploaded. Save the ${kind} to apply it.`);
+      setMessage(`Image uploaded. Save the ${isCamp ? "camp year" : kind} to apply it.`);
     } catch (error) {
       setStatus("error");
       setMessage(error instanceof Error ? error.message : "Upload failed.");
@@ -51,8 +52,10 @@ export function FlyerUpload({
   return (
     <fieldset className="flyer-upload">
       <legend>
-        {isClass ? "Class image" : "Event flyer"}{" "}
-        <span>{isClass
+        {isCamp ? "Camp page image" : isClass ? "Class image" : "Event flyer"}{" "}
+        <span>{isCamp
+          ? "The large image on the public camp page. A landscape image works best."
+          : isClass
           ? "Used on the class detail page and in the featured carousel. A landscape image works best."
           : "Shown large on the event page and when the link is shared. Portrait or square images look best."}</span>
       </legend>
@@ -87,7 +90,7 @@ export function FlyerUpload({
               onClick={() => {
                 setUrl("");
                 setStatus("idle");
-                setMessage(`Image removed. Save the ${kind} to apply it.`);
+                setMessage(`Image removed. Save the ${isCamp ? "camp year" : kind} to apply it.`);
               }}
               type="button"
             >
