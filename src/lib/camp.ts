@@ -355,6 +355,8 @@ export type CampYear = {
   id: string;
   year: number;
   title: string;
+  page_title: string | null;
+  page_subtitle: string | null;
   status: string;
   short_description: string | null;
   description: string | null;
@@ -366,7 +368,7 @@ export type CampYear = {
 };
 
 export const CAMP_YEAR_COLUMNS =
-  "id,year,title,status,short_description,description,image_path,location,camp_day_text,beforecare_text,aftercare_text";
+  "id,year,title,page_title,page_subtitle,status,short_description,description,image_path,location,camp_day_text,beforecare_text,aftercare_text";
 
 // The camp year the public camp page shows: the soonest published summer
 // still ahead (from September on, that means next summer), or else the most
@@ -380,3 +382,7 @@ export function currentCampYear<T extends { year: number; status: string }>(year
   const published = years.filter((entry) => entry.status === "published").sort((a, b) => a.year - b.year);
   return published.find((entry) => entry.year >= thisYear) ?? published.at(-1) ?? null;
 }
+
+export const DEFAULT_CAMP_PAGE_TITLE = "Make summer more creative.";
+export const DEFAULT_CAMP_PAGE_SUBTITLE =
+  "Allens Lane Summer Art Camp is a creative experience for campers ages 5–12, with fresh workshops, mediums, and themes each week.";
