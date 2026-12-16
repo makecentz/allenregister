@@ -85,6 +85,7 @@ export function CampRosterSection({
             <span>Aftercare</span>
             <span>Roster</span>
             <span>Export</span>
+            <span>Email</span>
           </div>
           {groups.map((group) => {
             const groupKey = group.ageGroup ?? NO_AGE_GROUP;
@@ -125,6 +126,14 @@ export function CampRosterSection({
                   >
                     <DownloadIcon />
                   </a>
+                  <Link
+                    aria-label={`Email roster for ${rosterWeekLabel(group.week.title)}, ${ageGroupLabel(group.ageGroup)}`}
+                    className="camp-roster-icon"
+                    href={`/admin/camp/years/${seasonId}/roster/email?${rowQuery}`}
+                    title="Email to instructors and staff"
+                  >
+                    <SendIcon />
+                  </Link>
                 </summary>
                 {group.campers.length ? (
                   <div className="camp-roster-campers">
@@ -179,6 +188,15 @@ function DownloadIcon() {
     <svg aria-hidden="true" fill="none" height="26" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24" width="26">
       <circle cx="12" cy="12" r="10" />
       <path d="M12 7v9M8 12l4 4 4-4" />
+    </svg>
+  );
+}
+
+function SendIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" height="26" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24" width="26">
+      <path d="M22 2 11 13" />
+      <path d="M22 2 15 22l-4-9-9-4z" />
     </svg>
   );
 }

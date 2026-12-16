@@ -92,3 +92,41 @@ export function rosterCsv(groups: RosterGroup[]) {
   }
   return lines.join("\n") + "\n";
 }
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>'"]/g, (character) => `&#${character.charCodeAt(0)};`);
+
+// The roster as an email: a heading line, then one row per camper.
+export function rosterEmail(group: RosterGroup, dates: string, note: string, printUrl: string) {
+  const heading = `${rosterWeekLabel(group.week.title)} · ${dates} · ${ageGroupLabel(group.ageGroup)}`;
+  const rows = group.campers.map((camper) => ({
+    child: `${camper.childFirstName} ${camper.childLastName}`.trim(),
+    parent: camper.parentName ?? "",
+    phone: camper.parentPhone ?? "",
+    note: camper.aftercare ? "Aftercare" : "",
+  }));
+  const cell = 'style="border:1px solid #ccc;padding:6px 8px;text-align:left"';
+  const html = [
+    `<h2 style="font-family:Arial,sans-serif">Camp roster: ${escapeHtml(heading)}</h2>`,
+    note ? `<p style="font-family:Arial,sans-serif">${escapeHtml(note).replace(/\n/g, "<br>")}</p>` : "",
+    `<p style="font-family:Arial,sans-serif">${CAMP_TIME_LABEL}, ${CAMP_DAY_LABEL} · ${rows.length} camper${rows.length === 1 ? "" : "s"}</p>`,
+    `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">`,
+    `<tr><th ${cell}>Child's name</th><th ${cell}>Parent's name</th><th ${cell}>Age group</th><th ${cell}>Parent's phone</th><th ${cell}>Note</th></tr>`,
+    ...rows.map(
+      (row) =>
+        `<tr><td ${cell}>${escapeHtml(row.child)}</td><td ${cell}>${escapeHtml(row.parent)}</td><td ${cell}>${escapeHtml(ageGroupLabel(group.ageGroup))}</td><td ${cell}>${escapeHtml(row.phone)}</td><td ${cell}>${escapeHtml(row.note)}</td></tr>`,
+    ),
+    `</table>`,
+    `<p style="font-family:Arial,sans-serif"><a href="${escapeHtml(printUrl)}">Open the printable sign-in sheet</a> (staff login required).</p>`,
+  ].join("\n");
+  const text = [
+    `Camp roster: ${heading}`,
+    ...(note ? [note] : []),
+    `${CAMP_TIME_LABEL}, ${CAMP_DAY_LABEL} · ${rows.length} camper${rows.length === 1 ? "" : "s"}`,
+    "",
+    ...rows.map((row) => [row.child, row.parent, row.phone, row.note].filter(Boolean).join(" · ")),
+    "",
+    `Printable sign-in sheet: ${printUrl}`,
+  ].join("\n");
+  return { subject: `Camp roster: ${heading}`, html, text };
+}

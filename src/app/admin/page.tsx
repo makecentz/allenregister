@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { deleteDemoData, loadDemoData } from "@/app/admin/demo-actions";
 import { redirect } from "next/navigation";
 import { can, type Permission } from "@/lib/permissions";
 import { loadStaffAccess } from "@/lib/staff-access";
@@ -135,6 +136,9 @@ export default async function AdminPage({
     </section>
   );
   const links = DASHBOARD_LINKS.filter((link) => can(access, link.permission));
+  const { count: demoRecords } = access.isSuperAdmin
+    ? await supabase.from("demo_records").select("record_id", { count: "exact", head: true })
+    : { count: 0 };
   const notices = (
     <>
       {message ? <p className="success-message">{message}</p> : null}
@@ -154,6 +158,25 @@ export default async function AdminPage({
           <strong>Admins &amp; permissions</strong>
           <span>Make people admins and choose what they can do</span>
         </Link>
+      ) : null}
+      {access.isSuperAdmin ? (
+        <div className="dashboard-demo-tile">
+          <strong>Demo data</strong>
+          <span>
+            {demoRecords
+              ? "Demo families, campers and camp purchases are loaded. Delete them before going live."
+              : "Load 4 fake families (one camper per age group) with paid camp weeks to try things out."}
+          </span>
+          {demoRecords ? (
+            <form action={deleteDemoData}>
+              <button className="button button-danger">Delete demo data</button>
+            </form>
+          ) : (
+            <form action={loadDemoData}>
+              <button className="button button-primary">Load demo data</button>
+            </form>
+          )}
+        </div>
       ) : null}
       {links.map((link) => (
         <Link href={link.href} key={link.href}>

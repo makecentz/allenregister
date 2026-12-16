@@ -5,7 +5,7 @@ import { requirePagePermission } from "@/lib/staff-access";
 
 export const instant = false;
 
-type CustomerRegistration = { account_id: string; status: string };
+type CustomerRegistration = { account_id: string; status: string; price_cents: number };
 type CustomerOrder = {
   account_id: string;
   status: string;
@@ -26,7 +26,7 @@ export default async function AdminCustomersPage() {
 
   const [{ data: registrations }, { data: orders }, { data: ticketOrders }] =
     await Promise.all([
-      supabase.from("registrations").select("account_id,status").limit(2000),
+      supabase.from("registrations").select("account_id,status,price_cents").limit(2000),
       supabase
         .from("orders")
         .select("account_id,status,subtotal_cents")
@@ -53,6 +53,8 @@ export default async function AdminCustomersPage() {
         .in("id", accountIds)
         .order("created_at", { ascending: false })
     : { data: [] };
+  const { data: demoRows } = await supabase.from("demo_records").select("record_id").eq("table_name", "auth.users");
+  const demoIds = new Set((demoRows ?? []).map((row) => row.record_id));
   const customers = (profiles ?? []).map((profile) => {
     const customerRegistrations = registrationRows.filter(
       (row) => row.account_id === profile.id,
@@ -70,6 +72,9 @@ export default async function AdminCustomersPage() {
         (row) => row.status === "confirmed",
       ).length,
       purchases:
+        customerRegistrations
+          .filter((row) => row.status === "confirmed")
+          .reduce((sum, row) => sum + row.price_cents, 0) +
         customerOrders.reduce((sum, row) => sum + row.subtotal_cents, 0) +
         customerTickets.reduce((sum, row) => sum + row.total_cents, 0),
     };
@@ -136,9 +141,10 @@ export default async function AdminCustomersPage() {
           customers.map((customer) => (
             <div className="admin-table-row" key={customer.id}>
               <strong>
-                <Link href={`/admin/account-credit?account=${customer.id}`}>
+                <Link href={`/admin/customers/${customer.id}`}>
                   {customer.full_name || "Allens Lane customer"}
                 </Link>
+                {demoIds.has(customer.id) ? <small className="demo-badge">Demo</small> : null}
               </strong>
               <span>{customer.confirmed}</span>
               <span>{customer.registrations}</span>
