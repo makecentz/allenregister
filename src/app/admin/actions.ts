@@ -199,10 +199,10 @@ function campPayload(
     price_cents: priceCents,
     requires_registration: true,
     published_at: status === "published" ? new Date().toISOString() : null,
+    camp_season_id: text(formData, "campSeasonId") || null,
     metadata: {
       ...existingMetadata,
       schedule_text: text(formData, "scheduleText") || null,
-      age_range: text(formData, "ageRange") || null,
       theme: text(formData, "theme") || null,
       early_bird_price_cents: earlyBirdCents,
       aftercare_price_cents: afterCareCents,
@@ -227,7 +227,11 @@ export async function createCamp(formData: FormData) {
     redirect(`/admin/camp/new?error=${encodeURIComponent(error.message)}`);
   revalidatePath("/camp");
   revalidatePath("/admin");
-  redirect("/admin/camp?message=Camp+session+created");
+  redirect(
+    payload.camp_season_id
+      ? `/admin/camp/years/${payload.camp_season_id}?message=Camp+week+created`
+      : "/admin/camp?message=Camp+week+created",
+  );
 }
 
 export async function updateCamp(formData: FormData) {
@@ -259,7 +263,60 @@ export async function updateCamp(formData: FormData) {
     );
   revalidatePath("/camp");
   revalidatePath("/admin");
-  redirect("/admin/camp?message=Camp+session+updated");
+  redirect(
+    payload.camp_season_id
+      ? `/admin/camp/years/${payload.camp_season_id}?message=Camp+week+updated`
+      : "/admin/camp?message=Camp+week+updated",
+  );
+}
+
+function campYearPayload(formData: FormData) {
+  const year = Number(text(formData, "year"));
+  const title = text(formData, "title");
+  const status = text(formData, "status");
+  if (!Number.isInteger(year) || year < 2000 || year > 2100 || !title || !["draft", "published", "archived"].includes(status))
+    return null;
+  return {
+    year,
+    title,
+    status,
+    short_description: text(formData, "summary") || null,
+    description: text(formData, "description") || null,
+    image_path: text(formData, "imagePath") || null,
+    location: text(formData, "location") || null,
+    camp_day_text: text(formData, "campDay") || null,
+    beforecare_text: text(formData, "beforeCare") || null,
+    aftercare_text: text(formData, "afterCare") || null,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export async function createCampYear(formData: FormData) {
+  const supabase = await requireStaff("/admin/camp/years/new", "catalog");
+  const payload = campYearPayload(formData);
+  if (!payload) redirect("/admin/camp/years/new?error=Enter+a+year+and+a+title.");
+  const { data, error } = await supabase.from("camp_seasons").insert(payload).select("id").single();
+  if (error || !data)
+    redirect(
+      `/admin/camp/years/new?error=${encodeURIComponent(error?.code === "23505" ? "That camp year already exists." : (error?.message ?? "Unable to save."))}`,
+    );
+  revalidatePath("/camp");
+  redirect(`/admin/camp/years/${data.id}?message=Camp+year+created`);
+}
+
+export async function updateCampYear(formData: FormData) {
+  const id = text(formData, "seasonId");
+  if (!id) redirect("/admin/camp");
+  const supabase = await requireStaff(`/admin/camp/years/${id}`, "catalog");
+  const payload = campYearPayload(formData);
+  if (!payload) redirect(`/admin/camp/years/${id}?error=Enter+a+year+and+a+title.`);
+  const { error } = await supabase.from("camp_seasons").update(payload).eq("id", id);
+  if (error)
+    redirect(
+      `/admin/camp/years/${id}?error=${encodeURIComponent(error.code === "23505" ? "Another camp year already uses that year." : error.message)}`,
+    );
+  revalidatePath("/camp");
+  redirect(`/admin/camp/years/${id}?message=Camp+year+saved`);
 }
 
 function productPayload(

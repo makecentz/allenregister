@@ -50,3 +50,14 @@ update camper_profiles set age_group = '7-8' where participant_id = '20000000-00
 select tests.eq((select age_group from camper_profiles where participant_id = '20000000-0000-0000-0000-000000000001'), '7-8',
   'a camper''s age group is saved');
 select tests.throws($$update camper_profiles set age_group = '13-14'$$, 'check constraint|violates', 'only the four age groups are allowed');
+
+-- Camp years: the 2027 weeks sit under one published camp year.
+select tests.eq((select count(*) from camp_seasons where year = 2027 and status = 'published'), 1::bigint,
+  'a published 2027 camp year exists');
+select tests.eq((select count(*) from catalog_items c join camp_seasons s on s.id = c.camp_season_id
+  where s.year = 2027 and c.slug like 'summer-camp-2027-week-%'), 8::bigint, 'all eight 2027 weeks are filed under it');
+select tests.login('00000000-0000-0000-0000-00000000000b');
+set role authenticated;
+select tests.throws($$insert into camp_seasons (year, title) values (2028, 'Summer Camp 2028')$$,
+  'row-level security|violates', 'families cannot create camp years');
+reset role;

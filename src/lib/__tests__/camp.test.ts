@@ -7,6 +7,7 @@ import {
   camperDetailsProblem,
   camperDetailsToRow,
   camperDocumentPathOk,
+  currentCampYear,
   missingCamperDocuments,
   formatDateRange,
 } from "@/lib/camp";
@@ -131,5 +132,20 @@ describe("camp helpers", () => {
   it("formats camp week dates", () => {
     expect(formatDateRange("2026-06-15", "2026-06-19")).toBe("Jun 15 – Jun 19");
     expect(formatDateRange(null, null)).toBe("");
+  });
+});
+
+describe("currentCampYear", () => {
+  const years = [
+    { year: 2026, status: "published" },
+    { year: 2027, status: "published" },
+    { year: 2028, status: "draft" },
+  ];
+  it("shows the soonest published year that hasn't passed", () => {
+    expect(currentCampYear(years, new Date("2026-12-16T12:00:00Z"))?.year).toBe(2027);
+  });
+  it("falls back to the latest published year", () => {
+    expect(currentCampYear(years, new Date("2029-01-10T12:00:00Z"))?.year).toBe(2027);
+    expect(currentCampYear([], new Date())).toBeNull();
   });
 });
