@@ -217,3 +217,4 @@
 .pos-total { background: var(--background, #fcfaf7); border-top: 2px solid var(--foreground); bottom: 0; padding: .8rem 0 max(.8rem, env(safe-area-inset-bottom)); position: sticky; z-index: 1; }
 .pos-total strong { font-size: 1.8rem; }
 .pos-total button { min-height: 48px; }
+.camp-weeks-table .admin-table-head,.camp-weeks-table .admin-table-row{grid-template-columns:2fr 1fr 1fr 1.2fr .8fr .6fr}.admin-section-title{font-size:clamp(1.8rem,3vw,2.5rem);margin:3rem 0 0}

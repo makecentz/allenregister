@@ -8,7 +8,10 @@ import {
 import { formatPrice, getPublishedCatalogItems } from "@/lib/catalog";
 import {
   aftercarePriceCents,
+  CAMP_YEAR_COLUMNS,
   CAMPER_PROFILE_COLUMNS,
+  currentCampYear,
+  type CampYear,
   camperDetailsFromRow,
   formatDateRange,
   type CamperProfileRow,
@@ -25,7 +28,16 @@ export default async function CampPage({
   searchParams: Promise<{ week?: string }>;
 }) {
   const { week: preselectedWeekId } = await searchParams;
-  const camps = await getPublishedCatalogItems("camp");
+  const supabase = await createClient();
+  const [allCamps, { data: campYears }, { data: weekYears }] = await Promise.all([
+    getPublishedCatalogItems("camp"),
+    supabase.from("camp_seasons").select(CAMP_YEAR_COLUMNS).eq("status", "published"),
+    supabase.from("catalog_items").select("id,camp_season_id").eq("item_type", "camp").eq("status", "published"),
+  ]);
+  // Show the current camp year's details and only its weeks.
+  const campYear = currentCampYear((campYears ?? []) as CampYear[]);
+  const yearOf = new Map((weekYears ?? []).map((row) => [row.id, row.camp_season_id as string | null]));
+  const camps = campYear ? allCamps.filter((item) => yearOf.get(item.id) === campYear.id) : allCamps;
   const weeks: CampWeekOption[] = camps.map((item) => {
     const metadata = (item.metadata ?? {}) as Record<string, unknown>;
     return {
@@ -36,10 +48,7 @@ export default async function CampPage({
         typeof metadata.schedule_text === "string" && metadata.schedule_text
           ? metadata.schedule_text
           : formatDateRange(item.starts_on, item.ends_on),
-      ageRange:
-        typeof metadata.age_range === "string" && metadata.age_range
-          ? metadata.age_range
-          : item.audience,
+      ageRange: null,
       priceCents: item.price_cents,
       aftercareCents: aftercarePriceCents(metadata),
       waitlistOnly: metadata.availability === "waitlist",
@@ -47,8 +56,10 @@ export default async function CampPage({
   });
   const [featuredCamp] = camps;
   const [featuredWeek] = weeks;
+  const firstDay = camps.find((item) => item.starts_on)?.starts_on ?? null;
+  const lastDay = camps.map((item) => item.ends_on).filter(Boolean).sort().at(-1) ?? null;
+  const lowestPrice = weeks.length ? Math.min(...weeks.map((week) => week.priceCents)) : 0;
 
-  const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   let campers: HouseholdCamper[] = [];
@@ -104,10 +115,31 @@ export default async function CampPage({
             ages 5–12, with fresh workshops, mediums, and themes each week.
           </p>
         </section>
-        {featuredCamp && featuredWeek && (
+        {campYear && featuredWeek ? (
+          <section aria-label="This year's camp" className="featured-event has-artwork camp-feature">
+            <div className="featured-event-artwork">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img alt="" src={campYear.image_path || featuredCamp?.image_path || CAMP_ARTWORK} fetchPriority="high" />
+            </div>
+            <div className="featured-event-copy">
+              <h2>{campYear.title}</h2>
+              {firstDay ? (
+                <p className="featured-event-date">
+                  {formatDateRange(firstDay, lastDay)} · {weeks.length} week{weeks.length === 1 ? "" : "s"}
+                </p>
+              ) : null}
+              {campYear.short_description ? <p>{campYear.short_description}</p> : null}
+              <p><strong>{formatPrice(lowestPrice)} per week</strong></p>
+              <div className="camp-feature-actions">
+                <Link className="button button-primary" href="/camp#register">
+                  Register a camper
+                </Link>
+              </div>
+            </div>
+          </section>
+        ) : featuredCamp && featuredWeek ? (
           <section aria-label="Featured camp" className="featured-event has-artwork camp-feature">
             <div className="featured-event-artwork">
-              {/* Camp artwork can be hosted on the Allens Lane website or uploaded by staff. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img alt="" src={featuredCamp.image_path || CAMP_ARTWORK} fetchPriority="high" />
             </div>
@@ -117,31 +149,32 @@ export default async function CampPage({
               {featuredCamp.short_description && <p>{featuredCamp.short_description}</p>}
               <p><strong>{featuredWeek.waitlistOnly ? "Waitlist" : formatPrice(featuredWeek.priceCents)}</strong></p>
               <div className="camp-feature-actions">
-                <Link
-                  className="button button-primary"
-                  href={featuredWeek.waitlistOnly ? `/waitlist/${featuredWeek.id}` : `/camp?week=${featuredWeek.id}#register`}
-                >
-                  {featuredWeek.waitlistOnly ? "Join the waitlist" : "Register a camper"}
-                </Link>
-                <Link className="button button-secondary" href={`/camp/${featuredWeek.slug}`}>
-                  Camp details
+                <Link className="button button-primary" href={`/camp?week=${featuredWeek.id}#register`}>
+                  Register a camper
                 </Link>
               </div>
             </div>
           </section>
-        )}
+        ) : null}
+        {campYear?.description ? (
+          <section className="camp-year-description">
+            {campYear.description.split(/\n{2,}/).map((paragraph: string, index: number) => (
+              <p key={index}>{paragraph}</p>
+            ))}
+          </section>
+        ) : null}
         <section className="camp-overview">
           <div>
             <strong>Camp day</strong>
-            <span>9:30 AM – 3:30 PM</span>
+            <span>{campYear?.camp_day_text || "9:30 AM – 3:30 PM"}</span>
           </div>
           <div>
             <strong>Before care</strong>
-            <span>8:30 – 9:30 AM included</span>
+            <span>{campYear?.beforecare_text || "8:30 – 9:30 AM included"}</span>
           </div>
           <div>
             <strong>Aftercare</strong>
-            <span>3:30 – 5:30 PM · weekly option</span>
+            <span>{campYear?.aftercare_text || "3:30 – 5:30 PM · weekly option"}</span>
           </div>
         </section>
         {weeks.length ? (

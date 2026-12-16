@@ -350,3 +350,33 @@ export function ageOn(birthDate: string | null, onDate: string) {
   if (!by || !y) return null;
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
 }
+
+export type CampYear = {
+  id: string;
+  year: number;
+  title: string;
+  status: string;
+  short_description: string | null;
+  description: string | null;
+  image_path: string | null;
+  location: string | null;
+  camp_day_text: string | null;
+  beforecare_text: string | null;
+  aftercare_text: string | null;
+};
+
+export const CAMP_YEAR_COLUMNS =
+  "id,year,title,status,short_description,description,image_path,location,camp_day_text,beforecare_text,aftercare_text";
+
+// The camp year the public camp page shows: the soonest published summer
+// still ahead (from September on, that means next summer), or else the most
+// recent one.
+export function currentCampYear<T extends { year: number; status: string }>(years: T[], today = new Date()) {
+  const [month, year] = new Intl.DateTimeFormat("en-US", { month: "numeric", year: "numeric", timeZone: "America/New_York" })
+    .format(today)
+    .split("/")
+    .map(Number);
+  const thisYear = month >= 9 ? year + 1 : year;
+  const published = years.filter((entry) => entry.status === "published").sort((a, b) => a.year - b.year);
+  return published.find((entry) => entry.year >= thisYear) ?? published.at(-1) ?? null;
+}
