@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRosters, rosterCsv, rosterWeekLabel, type RosterSourceRow } from "@/lib/camp-roster";
+import { buildRosters, rosterCsv, rosterEmail, rosterWeekLabel, type RosterSourceRow } from "@/lib/camp-roster";
 
 const weeks = [
   { id: "w1", title: "Summer Camp Week 1", starts_on: "2027-06-14", ends_on: "2027-06-18" },
@@ -54,5 +54,14 @@ describe("buildRosters", () => {
     expect(lines[1]).toContain('"Pat ""PJ"" Doe"');
     expect(lines[1]).toContain('"Week 1"');
     expect(lines[1]).toContain('"Yes"');
+  });
+  it("builds a roster email with escaped names and the print link", () => {
+    const [group] = buildRosters(weeks, [row({ childFirstName: "<b>Al</b>", aftercare: true })], groups);
+    const email = rosterEmail(group, "Jun 14 – Jun 18", "See you Monday", "https://x.test/print");
+    expect(email.subject).toBe("Camp roster: Week 1 · Jun 14 – Jun 18 · Ages 9-10");
+    expect(email.html).not.toContain("<b>Al</b>");
+    expect(email.html).toContain("https://x.test/print");
+    expect(email.text).toContain("See you Monday");
+    expect(email.text).toContain("Aftercare");
   });
 });

@@ -1,0 +1,195 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { formatDateRange } from "@/lib/camp";
+import { ageGroupLabel } from "@/lib/camp-roster";
+import { createClient } from "@/lib/supabase/server";
+import { requirePagePermission } from "@/lib/staff-access";
+
+export const instant = false;
+
+type Participant = { id: string; first_name: string; last_name: string; birth_date: string | null };
+type CamperProfile = {
+  participant_id: string;
+  age_group: string | null;
+  gender: string | null;
+  grade_completed: string | null;
+  potty_trained: boolean | null;
+  completed_school_year: boolean | null;
+  allergies: string | null;
+  requires_medication: boolean | null;
+  medication_name: string | null;
+  medication_dosage: string | null;
+  medication_frequency: string | null;
+  medication_instructions: string | null;
+  physician_name: string | null;
+  physician_phone: string | null;
+  medical_notes: string | null;
+  guardian_name: string;
+  guardian_phone: string;
+  guardian_email: string | null;
+  emergency_name: string;
+  emergency_relationship: string | null;
+  emergency_phone: string;
+  authorized_pickups: string | null;
+  friend_requests: string | null;
+  behavioral_notes: string | null;
+  photo_permission: boolean;
+  updated_at: string;
+};
+type Registration = {
+  id: string;
+  participant_id: string;
+  status: string;
+  price_cents: number;
+  aftercare: boolean;
+  created_at: string;
+  catalog_items: { title: string; item_type: string; starts_on: string | null; ends_on: string | null } | null;
+};
+
+const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+const yesNo = (value: boolean | null) => (value === null ? "—" : value ? "Yes" : "No");
+
+// A parent (household account): contact details, their campers with the
+// details from the camp form, and everything they've registered for.
+export default async function CustomerProfilePage({ params }: { params: Promise<{ accountId: string }> }) {
+  const { accountId } = await params;
+  const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims;
+  if (!user) redirect(`/login?next=/admin/customers/${accountId}`);
+  await requirePagePermission(supabase, user.sub, "customers");
+
+  const { data: profile } = await supabase.from("profiles").select("id,full_name,created_at").eq("id", accountId).maybeSingle();
+  if (!profile) notFound();
+  const [{ data: participants }, { data: camperProfiles }, { data: registrations }, { data: demo }] = await Promise.all([
+    supabase.from("participants").select("id,first_name,last_name,birth_date").eq("account_id", accountId).order("first_name"),
+    supabase.from("camper_profiles").select("*").eq("account_id", accountId).order("updated_at", { ascending: false }),
+    supabase
+      .from("registrations")
+      .select("id,participant_id,status,price_cents,aftercare,created_at,catalog_items(title,item_type,starts_on,ends_on)")
+      .eq("account_id", accountId)
+      .order("created_at", { ascending: false }),
+    supabase.from("demo_records").select("record_id").eq("record_id", accountId).maybeSingle(),
+  ]);
+  const kids = (participants ?? []) as Participant[];
+  const camperById = new Map(((camperProfiles ?? []) as CamperProfile[]).map((entry) => [entry.participant_id, entry]));
+  const latest = ((camperProfiles ?? []) as CamperProfile[])[0];
+  const regs = (registrations ?? []) as unknown as Registration[];
+  const paid = regs.filter((entry) => entry.status === "confirmed").reduce((sum, entry) => sum + entry.price_cents, 0);
+
+  return (
+    <main className="admin-page customer-profile">
+      <header className="admin-header">
+        <div>
+          <p className="eyebrow">Parent profile{demo ? " · Demo" : ""}</p>
+          <h1>{profile.full_name || "Allens Lane customer"}</h1>
+        </div>
+        <div>
+          <Link className="admin-home" href="/admin/customers">
+            ← Customers
+          </Link>
+          <Link className="button" href={`/admin/account-credit?account=${accountId}`}>
+            Account credit
+          </Link>
+        </div>
+      </header>
+
+      <section className="report-grid">
+        <article>
+          <span>Email</span>
+          <strong className="customer-profile-contact">
+            {latest?.guardian_email ? <a href={`mailto:${latest.guardian_email}`}>{latest.guardian_email}</a> : "—"}
+          </strong>
+        </article>
+        <article>
+          <span>Phone</span>
+          <strong className="customer-profile-contact">
+            {latest?.guardian_phone ? <a href={`tel:${latest.guardian_phone}`}>{latest.guardian_phone}</a> : "—"}
+          </strong>
+        </article>
+        <article>
+          <span>Campers &amp; participants</span>
+          <strong>{kids.length}</strong>
+        </article>
+        <article>
+          <span>Paid registrations</span>
+          <strong>{money(paid)}</strong>
+        </article>
+      </section>
+
+      <h2 className="admin-section-title">Campers</h2>
+      {kids.length ? (
+        kids.map((kid) => {
+          const camper = camperById.get(kid.id);
+          const medication = camper?.requires_medication
+            ? [camper.medication_name, camper.medication_dosage, camper.medication_frequency, camper.medication_instructions]
+                .filter(Boolean)
+                .join(" · ")
+            : camper
+              ? "None"
+              : "—";
+          const details: [string, string][] = camper
+            ? [
+                ["Age group", ageGroupLabel(camper.age_group)],
+                ["Birth date", kid.birth_date ?? "—"],
+                ["Gender", camper.gender ?? "—"],
+                ["Grade completed", camper.grade_completed ?? "—"],
+                ["Completed a school year", yesNo(camper.completed_school_year)],
+                ["Potty trained", yesNo(camper.potty_trained)],
+                ["Allergies", camper.allergies ?? "—"],
+                ["Medication", medication],
+                ["Physician", [camper.physician_name, camper.physician_phone].filter(Boolean).join(" · ") || "—"],
+                ["Medical notes", camper.medical_notes ?? "—"],
+                ["Emergency contact", `${camper.emergency_name}${camper.emergency_relationship ? ` (${camper.emergency_relationship})` : ""} · ${camper.emergency_phone}`],
+                ["Authorized pickups", camper.authorized_pickups ?? "—"],
+                ["Friend requests", camper.friend_requests ?? "—"],
+                ["Behavioral notes", camper.behavioral_notes ?? "—"],
+                ["Photo permission", camper.photo_permission ? "Allow" : "Do not allow"],
+              ]
+            : [["Birth date", kid.birth_date ?? "—"]];
+          const kidRegs = regs.filter((entry) => entry.participant_id === kid.id);
+          return (
+            <article className="customer-camper" key={kid.id}>
+              <h3>
+                {kid.first_name} {kid.last_name}
+                {camper ? <span>Camper</span> : null}
+              </h3>
+              <dl>
+                {details.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {kidRegs.length ? (
+                <div className="admin-table customer-registrations">
+                  <div className="admin-table-head">
+                    <span>Program</span>
+                    <span>Dates</span>
+                    <span>Aftercare</span>
+                    <span>Status</span>
+                    <span>Price</span>
+                  </div>
+                  {kidRegs.map((entry) => (
+                    <div className="admin-table-row" key={entry.id}>
+                      <strong>{entry.catalog_items?.title ?? "Program"}</strong>
+                      <span>{formatDateRange(entry.catalog_items?.starts_on ?? null, entry.catalog_items?.ends_on ?? null)}</span>
+                      <span>{entry.catalog_items?.item_type === "camp" ? (entry.aftercare ? "Yes" : "No") : "—"}</span>
+                      <span>{entry.status === "confirmed" ? "Paid" : entry.status.replace("_", " ")}</span>
+                      <span>{money(entry.price_cents)}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="admin-empty">No registrations yet.</p>
+              )}
+            </article>
+          );
+        })
+      ) : (
+        <p className="admin-empty">No campers or participants on this account yet.</p>
+      )}
+    </main>
+  );
+}

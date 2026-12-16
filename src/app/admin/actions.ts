@@ -35,6 +35,26 @@ function moneyToCents(value: string) {
   return Number.isFinite(cents) && cents >= 0 ? cents : null;
 }
 
+// Staff-only contact details, saved next to the public instructor profile.
+function instructorContact(formData: FormData) {
+  const email = text(formData, "email").toLowerCase();
+  const phone = text(formData, "phone");
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return null;
+  if (phone.length > 40) return null;
+  return { email: email || null, phone: phone || null };
+}
+
+async function saveInstructorContact(
+  supabase: Awaited<ReturnType<typeof requireStaff>>,
+  instructorId: string,
+  contact: { email: string | null; phone: string | null },
+) {
+  const { error } = await supabase
+    .from("instructor_contacts")
+    .upsert({ instructor_id: instructorId, ...contact, updated_at: new Date().toISOString() }, { onConflict: "instructor_id" });
+  return error;
+}
+
 function instructorPayload(formData: FormData) {
   const fullName = text(formData, "fullName");
   const status = text(formData, "status");
@@ -77,17 +97,27 @@ function instructorPayload(formData: FormData) {
 export async function createInstructor(formData: FormData) {
   const supabase = await requireStaff("/admin/instructors/new", "catalog");
   const payload = instructorPayload(formData);
-  if (!payload)
+  const contact = instructorContact(formData);
+  if (!payload || !contact)
     redirect(
-      "/admin/instructors/new?error=Please+complete+the+required+details+and+use+valid+URLs.",
+      "/admin/instructors/new?error=Please+complete+the+required+details+and+use+a+valid+email+and+URLs.",
     );
-  const { error } = await supabase.from("instructors").insert({
-    ...payload,
-    slug: `${slugify(payload.full_name)}-${Date.now().toString(36)}`,
-  });
-  if (error)
+  const { data: created, error } = await supabase
+    .from("instructors")
+    .insert({
+      ...payload,
+      slug: `${slugify(payload.full_name)}-${Date.now().toString(36)}`,
+    })
+    .select("id")
+    .single();
+  if (error || !created)
     redirect(
-      `/admin/instructors/new?error=${encodeURIComponent(error.message)}`,
+      `/admin/instructors/new?error=${encodeURIComponent(error?.message ?? "Unable to create the instructor")}`,
+    );
+  const contactError = await saveInstructorContact(supabase, created.id, contact);
+  if (contactError)
+    redirect(
+      `/admin/instructors/${created.id}?error=${encodeURIComponent("The instructor was created, but the contact details couldn't be saved.")}`,
     );
   revalidatePath("/instructors");
   revalidatePath("/admin");
@@ -99,17 +129,19 @@ export async function updateInstructor(formData: FormData) {
   if (!instructorId) redirect("/admin/instructors");
   const supabase = await requireStaff(`/admin/instructors/${instructorId}`, "catalog");
   const payload = instructorPayload(formData);
-  if (!payload)
+  const contact = instructorContact(formData);
+  if (!payload || !contact)
     redirect(
-      `/admin/instructors/${instructorId}?error=Please+complete+the+required+details+and+use+valid+URLs.`,
+      `/admin/instructors/${instructorId}?error=Please+complete+the+required+details+and+use+a+valid+email+and+URLs.`,
     );
   const { error } = await supabase
     .from("instructors")
     .update(payload)
     .eq("id", instructorId);
-  if (error)
+  const contactError = error ? null : await saveInstructorContact(supabase, instructorId, contact);
+  if (error || contactError)
     redirect(
-      `/admin/instructors/${instructorId}?error=${encodeURIComponent(error.message)}`,
+      `/admin/instructors/${instructorId}?error=${encodeURIComponent((error ?? contactError)!.message)}`,
     );
   revalidatePath("/instructors");
   revalidatePath("/admin");
