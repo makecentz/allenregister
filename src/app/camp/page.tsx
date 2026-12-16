@@ -8,6 +8,7 @@ import {
 import { formatPrice, getPublishedCatalogItems } from "@/lib/catalog";
 import {
   aftercarePriceCents,
+  CAMPER_PROFILE_COLUMNS,
   camperDetailsFromRow,
   formatDateRange,
   type CamperProfileRow,
@@ -51,9 +52,9 @@ export default async function CampPage({
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   let campers: HouseholdCamper[] = [];
-  let guardianDefaults = { name: "", phone: "" };
+  let guardianDefaults = { name: "", phone: "", email: "" };
   if (user) {
-    const [{ data: participants }, { data: profiles }, { data: profile }] = await Promise.all([
+    const [{ data: participants }, { data: profiles }, { data: profile }, { data: documents }] = await Promise.all([
       supabase
         .from("participants")
         .select("id,first_name,last_name,birth_date,is_account_holder")
@@ -62,12 +63,11 @@ export default async function CampPage({
         .order("first_name"),
       supabase
         .from("camper_profiles")
-        .select(
-          "participant_id,school_grade,tshirt_size,allergies,medications,medical_notes,guardian_name,guardian_phone,emergency_name,emergency_relationship,emergency_phone,authorized_pickups,photo_permission,updated_at",
-        )
+        .select(`${CAMPER_PROFILE_COLUMNS},updated_at`)
         .eq("account_id", user.sub)
         .order("updated_at", { ascending: false }),
       supabase.from("profiles").select("full_name").eq("id", user.sub).maybeSingle(),
+      supabase.from("camper_documents").select("participant_id,kind").eq("account_id", user.sub),
     ]);
     const detailsById = new Map(
       ((profiles ?? []) as (CamperProfileRow & { updated_at: string })[]).map((row) => [
@@ -81,11 +81,15 @@ export default async function CampPage({
       lastName: participant.last_name,
       birthDate: participant.birth_date,
       details: detailsById.get(participant.id) ?? null,
+      documentKinds: (documents ?? [])
+        .filter((document) => document.participant_id === participant.id)
+        .map((document) => document.kind),
     }));
     const latest = profiles?.[0];
     guardianDefaults = {
       name: latest?.guardian_name || profile?.full_name || "",
       phone: latest?.guardian_phone || "",
+      email: latest?.guardian_email || (typeof user.email === "string" ? user.email : ""),
     };
   }
 
@@ -164,6 +168,7 @@ export default async function CampPage({
               </div>
               {user ? (
                 <CampRegistrationForm
+                  accountId={user.sub}
                   campers={campers}
                   guardianDefaults={guardianDefaults}
                   preselectedWeekId={preselectedWeekId}

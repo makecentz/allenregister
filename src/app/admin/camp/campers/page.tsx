@@ -1,7 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
-import { ageOn, formatDateRange } from "@/lib/camp";
+import {
+  CAMPER_DOCUMENT_BUCKET,
+  CAMPER_DOCUMENT_KINDS,
+  CAMPER_PROFILE_COLUMNS,
+  ageOn,
+  camperDocumentDisplayName,
+  formatDateRange,
+  missingCamperDocuments,
+  type CamperProfileRow,
+} from "@/lib/camp";
 import { createClient } from "@/lib/supabase/server";
 import "./campers.css";
 import { requirePagePermission } from "@/lib/staff-access";
@@ -18,21 +27,9 @@ type RosterRow = {
   participants: { first_name: string; last_name: string; birth_date: string | null } | null;
 };
 
-type CamperProfile = {
-  participant_id: string;
-  school_grade: string | null;
-  tshirt_size: string | null;
-  allergies: string | null;
-  medications: string | null;
-  medical_notes: string | null;
-  guardian_name: string;
-  guardian_phone: string;
-  emergency_name: string;
-  emergency_relationship: string | null;
-  emergency_phone: string;
-  authorized_pickups: string | null;
-  photo_permission: boolean;
-};
+// school_grade and medications are answers from forms saved before the
+// structured fields existed.
+type CamperProfile = CamperProfileRow & { school_grade: string | null; medications: string | null };
 
 // Camp roster with each camper's health, emergency and pickup details, one
 // table per camp week. Printable for the camp binder.
@@ -73,11 +70,37 @@ export default async function AdminCampersPage({
   const { data: profiles } = participantIds.length
     ? await supabase
         .from("camper_profiles")
-        .select(
-          "participant_id,school_grade,tshirt_size,allergies,medications,medical_notes,guardian_name,guardian_phone,emergency_name,emergency_relationship,emergency_phone,authorized_pickups,photo_permission",
-        )
+        .select(`${CAMPER_PROFILE_COLUMNS},school_grade,medications`)
         .in("participant_id", participantIds)
     : { data: [] };
+  const { data: documentRows } = participantIds.length
+    ? await supabase
+        .from("camper_documents")
+        .select("participant_id,kind,storage_path,created_at")
+        .in("participant_id", participantIds)
+        .order("created_at", { ascending: false })
+    : { data: [] };
+  const signed = documentRows?.length
+    ? (
+        await supabase.storage
+          .from(CAMPER_DOCUMENT_BUCKET)
+          .createSignedUrls(documentRows.map((row) => row.storage_path), 60 * 60)
+      ).data ?? []
+    : [];
+  const urlByPath = new Map(signed.map((entry) => [entry.path, entry.signedUrl]));
+  const documentsById = new Map<string, { kind: string; label: string; name: string; url: string | null }[]>();
+  for (const row of documentRows ?? []) {
+    const list = documentsById.get(row.participant_id) ?? [];
+    // Newest first, so keep only the latest upload of each kind.
+    if (list.some((entry) => entry.kind === row.kind)) continue;
+    list.push({
+      kind: row.kind,
+      label: CAMPER_DOCUMENT_KINDS.find((entry) => entry.kind === row.kind)?.label ?? row.kind,
+      name: camperDocumentDisplayName(row.storage_path),
+      url: urlByPath.get(row.storage_path) ?? null,
+    });
+    documentsById.set(row.participant_id, list);
+  }
   const profileById = new Map(
     ((profiles ?? []) as CamperProfile[]).map((profile) => [profile.participant_id, profile]),
   );
@@ -136,14 +159,23 @@ export default async function AdminCampersPage({
                 <span>Camper</span>
                 <span>Health</span>
                 <span>Contacts</span>
-                <span>Pickup &amp; photos</span>
+                <span>Pickup, photos &amp; documents</span>
               </div>
               {weekRows.map((row) => {
                 const profile = profileById.get(row.participant_id);
                 const age = item.starts_on
                   ? ageOn(row.participants?.birth_date ?? null, item.starts_on)
                   : null;
-                const flagged = Boolean(profile?.allergies || profile?.medications || profile?.medical_notes);
+                const documents = documentsById.get(row.participant_id) ?? [];
+                const missingDocuments = missingCamperDocuments(documents.map((entry) => entry.kind));
+                const noAllergies = !profile?.allergies || /^(none|n\/?a|no)\.?$/i.test(profile.allergies.trim());
+                const flagged = Boolean(
+                  !noAllergies ||
+                    profile?.requires_medication ||
+                    profile?.medications ||
+                    profile?.medical_notes ||
+                    profile?.behavioral_notes,
+                );
                 return (
                   <div className={`camper-row${flagged ? " is-flagged" : ""}`} key={row.id}>
                     <div>
@@ -155,8 +187,10 @@ export default async function AdminCampersPage({
                       <small>
                         {[
                           age !== null ? `Age ${age}` : null,
-                          profile?.school_grade,
-                          profile?.tshirt_size ? `Shirt ${profile.tshirt_size}` : null,
+                          profile?.gender,
+                          profile?.grade_completed
+                            ? `Completed ${profile.grade_completed}`
+                            : profile?.school_grade,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -170,8 +204,35 @@ export default async function AdminCampersPage({
                       {profile ? (
                         <>
                           <p><b>Allergies:</b> {profile.allergies ?? "None listed"}</p>
-                          <p><b>Medications:</b> {profile.medications ?? "None listed"}</p>
+                          {profile.requires_medication ? (
+                            <p>
+                              <b>Medication:</b> {profile.medication_name}, {profile.medication_dosage},{" "}
+                              {profile.medication_frequency}
+                              {profile.medication_instructions ? ` (${profile.medication_instructions})` : ""}
+                            </p>
+                          ) : profile.medications ? (
+                            <p><b>Medications:</b> {profile.medications}</p>
+                          ) : (
+                            <p><b>Medication:</b> None at camp</p>
+                          )}
+                          {profile.physician_name ? (
+                            <p>
+                              <b>Doctor:</b> {profile.physician_name}
+                              {profile.physician_phone ? (
+                                <>
+                                  , <a href={`tel:${profile.physician_phone}`}>{profile.physician_phone}</a>
+                                </>
+                              ) : null}
+                            </p>
+                          ) : null}
                           {profile.medical_notes ? <p><b>Notes:</b> {profile.medical_notes}</p> : null}
+                          {profile.behavioral_notes ? <p><b>Behavior:</b> {profile.behavioral_notes}</p> : null}
+                          {profile.potty_trained === false || profile.completed_school_year === false ? (
+                            <p className="camper-missing">
+                              {profile.potty_trained === false ? "Not potty trained. " : ""}
+                              {profile.completed_school_year === false ? "Has not completed a school year." : ""}
+                            </p>
+                          ) : null}
                         </>
                       ) : (
                         <p className="camper-missing">No camper form on file</p>
@@ -183,6 +244,11 @@ export default async function AdminCampersPage({
                           <p>
                             <b>Guardian:</b> {profile.guardian_name},{" "}
                             <a href={`tel:${profile.guardian_phone}`}>{profile.guardian_phone}</a>
+                            {profile.guardian_email ? (
+                              <>
+                                , <a href={`mailto:${profile.guardian_email}`}>{profile.guardian_email}</a>
+                              </>
+                            ) : null}
                           </p>
                           <p>
                             <b>Emergency:</b> {profile.emergency_name}
@@ -196,8 +262,26 @@ export default async function AdminCampersPage({
                       {profile ? (
                         <>
                           <p><b>Pickup:</b> {profile.authorized_pickups ?? "Guardian only"}</p>
-                          <p><b>Photos:</b> {profile.photo_permission ? "Yes" : "No photos"}</p>
+                          <p><b>Photos:</b> {profile.photo_permission ? "Allowed" : "Do not allow"}</p>
+                          {profile.friend_requests ? <p><b>Friends:</b> {profile.friend_requests}</p> : null}
                         </>
+                      ) : null}
+                      {documents.map((document) => (
+                        <p key={document.kind}>
+                          <b>{document.label}:</b>{" "}
+                          {document.url ? (
+                            <a href={document.url} rel="noreferrer" target="_blank">
+                              {document.name}
+                            </a>
+                          ) : (
+                            document.name
+                          )}
+                        </p>
+                      ))}
+                      {missingDocuments.length ? (
+                        <p className="camper-missing">
+                          Missing: {missingDocuments.map((entry) => entry.label).join(", ")}
+                        </p>
                       ) : null}
                     </div>
                   </div>

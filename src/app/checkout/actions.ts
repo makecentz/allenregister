@@ -133,7 +133,7 @@ export async function beginRegistrationCheckout(formData: FormData) {
   const giftCertificateCode = value(formData, "giftCertificateCode");
   const promoCode = value(formData, "promoCode");
   const useCredit = value(formData, "useCredit") === "yes";
-  const installments = paymentOption(formData);
+  let installments = paymentOption(formData);
   const returnTo = value(formData, "returnTo");
   const returnPath =
     returnTo === "checkout" ? "/checkout" : returnTo === "camp" ? "/camp/checkout" : "/account";
@@ -171,13 +171,21 @@ export async function beginRegistrationCheckout(formData: FormData) {
   if (!origin) redirect(`${returnPath}?error=Unable+to+start+checkout.`);
 
   const admin = createAdminClient();
+  // Summer camp doesn't take promo codes, scholarships or payment plans for
+  // now: camp weeks are paid in full (gift certificates and credit still work).
+  const { data: registrationItem } = await admin
+    .from("registrations")
+    .select("catalog_items(item_type)")
+    .eq("id", registrationId)
+    .maybeSingle();
+  const isCamp =
+    (registrationItem?.catalog_items as { item_type?: string } | null)?.item_type === "camp";
+  if (isCamp) installments = null;
   let checkoutUrl: string | null = null;
   try {
-    const discounts = await reserveDiscounts(
-      user.sub,
-      { registrationId },
-      promoCode,
-    );
+    const discounts: ReservedDiscounts = isCamp
+      ? { promoCents: 0, scholarshipCents: 0, promoLabel: null }
+      : await reserveDiscounts(user.sub, { registrationId }, promoCode);
     const gift = await reserveGiftCertificate(giftCertificateCode, {
       registrationId,
     });
