@@ -255,3 +255,4 @@
 .report-builder-sql pre{background:#f4f0ec;overflow:auto;padding:1rem;white-space:pre-wrap}
 @media(max-width:720px){.report-builder-row,.report-builder-row:has(> :nth-child(5)){grid-template-columns:1fr}}
 @media print{.report-builder-results{margin-top:10pt}.report-builder-table-wrap{border-top:1pt solid #444;max-height:none;overflow:visible}.report-builder-table{font-size:9pt}.report-builder-table th{background:#fff;color:#111;position:static;white-space:normal;border-bottom:1pt solid #444;padding:4pt}.report-builder-table td{background:#fff!important;border-bottom:.5pt solid #bbb;padding:3pt 4pt}.report-builder-table thead{display:table-header-group}.report-builder-table tr{break-inside:avoid}}
+.dashboard-links-divider{border:0;border-top:1px solid #d9cec5;grid-column:1/-1;margin:.25rem 0;width:100%}
