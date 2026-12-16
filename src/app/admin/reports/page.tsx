@@ -114,6 +114,11 @@ export default async function ReportsPage({
               {label}
             </Link>
           ))}
+          {can(access, "report_builder") ? (
+            <Link className="button" href="/admin/reports/builder">
+              Custom report builder
+            </Link>
+          ) : null}
           {can(access, "scholarships") ? (
             <Link className="button" href="/admin/reports/scholarships">
               Scholarships

@@ -1,0 +1,20 @@
+# Custom report builder
+
+`/admin/reports/builder` lets admins build their own reports from the database:
+
+1. Pick a table.
+2. Pick columns, including columns from linked tables (for example a registration's participant name or class title, or the account email). Date columns can be grouped by day, week, month, quarter or year. Choosing a total (count, sum, average, lowest, highest) groups the report by the other columns.
+3. Add filters (is, contains, is one of, before/after, in the last N days, empty / not empty, ...).
+4. Sort and choose how many rows to show (up to 5,000).
+5. Run it to see the results on the page, download a CSV, or print / save as PDF. Save it by name to run again later; opening a saved report runs it straight away.
+
+## Setup
+
+Run `supabase/migrations/20261217090000_custom_report_builder.sql` in Supabase. It adds the **Custom report builder** permission and gives it to every admin who already has **Reports**. The super user always has it and can grant or remove it on the Staff page.
+
+## Safety
+
+- The page never sends SQL. It sends a JSON description, and `run_custom_report()` checks every table and column against the database catalog before building a read-only `SELECT`. Values are always quoted, and each report stops after 20 seconds.
+- Scholarships need the Scholarships permission, the audit log needs Audit log, mailer settings need Mailer settings, and staff access tables are super user only.
+- Columns that look like secrets (`token`, `hash`, `password`, `secret`, `api_key`) are hidden.
+- Account emails come from the `report_accounts` view, which cannot be read through the API.
