@@ -46,7 +46,7 @@ export default async function CampPage({
     };
   });
   const [featuredCamp] = camps;
-  const [featuredWeek, ...otherWeeks] = weeks;
+  const [featuredWeek] = weeks;
 
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
@@ -147,15 +147,6 @@ export default async function CampPage({
         </section>
         {weeks.length ? (
           <>
-            {otherWeeks.length > 0 && <section className="camp-week-list" aria-label="Other camp listings">
-              {otherWeeks.map((week) => (
-                <Link href={`/camp/${week.slug}`} key={week.id}>
-                  <strong>{week.title}</strong>
-                  <span>{[week.schedule, week.ageRange].filter(Boolean).join(" · ")}</span>
-                  <b>{week.waitlistOnly ? "Waitlist" : formatPrice(week.priceCents)}</b>
-                </Link>
-              ))}
-            </section>}
             <section className="camp-register" id="register">
               <div className="camp-register-intro">
                 <p className="eyebrow">Camp registration</p>
