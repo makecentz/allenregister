@@ -30,7 +30,7 @@ export async function SiteHeader() {
         <Link href="/memberships">Membership</Link>
         <Link href="/donate">Donate</Link>
       </nav>
-      <div className="header-actions"><CartLink />{user ? <div className="profile-menu"><Link className="account-link" href="/account">{displayName ? `Hi, ${displayName}` : "My account"}</Link>{staffRole ? <Link className="profile-admin-link" href="/admin">Admin</Link> : null}</div> : <Link className="account-link" href="/login">Sign in</Link>}</div>
+      <div className="header-actions"><CartLink />{user ? <div className="profile-menu"><Link className="account-link" href="/account">{displayName ? `Hi, ${displayName}` : "My account"}</Link>{staffRole ? <Link className="profile-admin-link" href="/admin">Admin</Link> : null}<form className="sign-out-form" method="post" action="/auth/logout"><button className="sign-out-button" type="submit">Sign out</button></form></div> : <Link className="account-link" href="/login">Sign in</Link>}</div>
     </header>
   );
 }
