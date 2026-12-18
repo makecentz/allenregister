@@ -36,13 +36,6 @@ export async function signUp(formData: FormData) {
   redirect(withMessage("/login", "message", "Check your email to confirm your account."));
 }
 
-export async function signIn(formData: FormData) {
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: value(formData, "email"), password: value(formData, "password") });
-  if (error) redirect(withMessage("/login", "error", "We could not sign you in. Check your email and password."));
-  redirect(safeNext(formData));
-}
-
 export async function sendPasswordReset(formData: FormData) {
   const supabase = await createClient();
   const origin = (await headers()).get("origin") ?? "";
