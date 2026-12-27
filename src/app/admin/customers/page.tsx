@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/staff-access";
+import type { CustomerAccount } from "@/lib/account-hold";
 
 export const instant = false;
 
@@ -17,12 +18,59 @@ type CustomerTicketOrder = {
   total_cents: number;
 };
 
-export default async function AdminCustomersPage() {
+const shortDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "America/New_York" });
+
+function AccountList({ accounts }: { accounts: CustomerAccount[] }) {
+  return (
+    <div className="admin-table account-search-table">
+      <div className="admin-table-head">
+        <span>Name</span>
+        <span>Email</span>
+        <span>Phone</span>
+        <span>Flag</span>
+      </div>
+      {accounts.map((account) => (
+        <div className="admin-table-row" key={account.account_id}>
+          <strong>
+            <Link href={`/admin/customers/${account.account_id}`}>{account.full_name || "Allens Lane customer"}</Link>
+          </strong>
+          <span>{account.email ?? "—"}</span>
+          <span>{account.phone ?? "—"}</span>
+          <span>
+            {account.flagged_at ? (
+              <>
+                <small className="flag-badge">Call the office</small> since {shortDate.format(new Date(account.flagged_at))}
+              </>
+            ) : account.is_staff ? (
+              "Staff"
+            ) : (
+              "—"
+            )}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default async function AdminCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q } = await searchParams;
+  const search = (q ?? "").trim();
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   if (!user) redirect("/login?next=/admin/customers");
   await requirePagePermission(supabase, user.sub, "customers");
+
+  const [{ data: flaggedRows, error: flaggedError }, { data: matchRows, error: searchError }] = await Promise.all([
+    supabase.rpc("find_customer_accounts", { p_search: "" }),
+    search
+      ? supabase.rpc("find_customer_accounts", { p_search: search })
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const flagged = (flaggedRows ?? []) as CustomerAccount[];
+  const matches = (matchRows ?? []) as CustomerAccount[];
+  const flaggedIds = new Set(flagged.map((account) => account.account_id));
 
   const [{ data: registrations }, { data: orders }, { data: ticketOrders }] =
     await Promise.all([
@@ -101,6 +149,34 @@ export default async function AdminCustomersPage() {
         ticketing, shop, and memberships. Customer passwords and authentication
         data are never displayed.
       </p>
+      {flaggedError || searchError ? (
+        <p className="form-error">Account search and flags could not load: {(flaggedError ?? searchError)?.message}</p>
+      ) : null}
+      <form className="box-office-picker" method="get">
+        <label>
+          Find an account by full name, email or phone number
+          <input defaultValue={search} name="q" />
+        </label>
+        <button className="button">Search</button>
+        {search ? (
+          <Link className="admin-home" href="/admin/customers">
+            Clear
+          </Link>
+        ) : null}
+      </form>
+      {search && !searchError ? (
+        matches.length ? (
+          <AccountList accounts={matches} />
+        ) : (
+          <p className="admin-empty">No account matches “{search}”.</p>
+        )
+      ) : null}
+      {flagged.length ? (
+        <>
+          <h2 className="admin-section-title">Flagged to call the office</h2>
+          <AccountList accounts={flagged} />
+        </>
+      ) : null}
       <section className="report-grid">
         <article>
           <span>Customers</span>
@@ -144,6 +220,7 @@ export default async function AdminCustomersPage() {
                 <Link href={`/admin/customers/${customer.id}`}>
                   {customer.full_name || "Allens Lane customer"}
                 </Link>
+                {flaggedIds.has(customer.id) ? <small className="flag-badge">Call the office</small> : null}
                 {demoIds.has(customer.id) ? <small className="demo-badge">Demo</small> : null}
               </strong>
               <span>{customer.confirmed}</span>

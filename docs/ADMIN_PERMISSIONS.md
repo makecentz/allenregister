@@ -92,7 +92,7 @@ You cannot demote or remove your own super user account.
 | Payment plans | See and cancel payment plans |
 | Account credit | Turn unused classes into household credit, adjust balances |
 | Donation funds | Add and edit donation funds |
-| Customers | See households, participants and purchases |
+| Customers | See households, participants and purchases, flag accounts to call the office, keep notes (see [ACCOUNT_FLAGS.md](ACCOUNT_FLAGS.md)) |
 | Memberships | See members and membership levels |
 | Allens Lane Mailer | Contacts, segments, templates, campaigns and automations |
 | Mailer settings | Sender details, permanently deleting contacts |
