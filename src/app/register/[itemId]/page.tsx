@@ -5,6 +5,7 @@ import { ParticipantPicker } from "@/components/participant-picker";
 import { SiteFrame } from "@/components/site-frame";
 import { createClient } from "@/lib/supabase/server";
 import { formatPrice } from "@/lib/catalog";
+import { memberPriceOffer, type MembershipPlan } from "@/lib/member-pricing";
 import { accountHolderName } from "@/lib/participants";
 
 export const instant = false;
@@ -26,7 +27,7 @@ export default async function RegisterPage({
   const { data: item } = await supabase
     .from("catalog_items")
     .select(
-      "id,title,item_type,short_description,audience,starts_on,ends_on,location,price_cents",
+      "id,title,item_type,short_description,audience,starts_on,ends_on,location,price_cents,metadata",
     )
     .eq("id", itemId)
     .eq("status", "published")
@@ -39,7 +40,7 @@ export default async function RegisterPage({
     redirect(`/camp?week=${item.id}#register`);
   const { data: claimsData } = await supabase.auth.getClaims();
   if (!claimsData?.claims) redirect(`/signup?next=/register/${itemId}`);
-  const [{ data: participants }, { data: profile }] = await Promise.all([
+  const [{ data: participants }, { data: profile }, { data: memberships }] = await Promise.all([
     supabase
       .from("participants")
       .select("id,first_name,last_name,birth_date,is_account_holder")
@@ -50,7 +51,12 @@ export default async function RegisterPage({
       .select("full_name")
       .eq("id", claimsData.claims.sub)
       .maybeSingle(),
+    supabase
+      .from("memberships")
+      .select("status,expires_at,catalog_items(audience)")
+      .eq("account_id", claimsData.claims.sub),
   ]);
+  const memberOffer = memberPriceOffer(item, (memberships ?? []) as unknown as MembershipPlan[]);
   const userMetadataName =
     typeof claimsData.claims.user_metadata?.full_name === "string"
       ? claimsData.claims.user_metadata.full_name
@@ -83,6 +89,15 @@ export default async function RegisterPage({
             <dd>{item.location ?? "Allens Lane Art Center"}</dd>
             <dt>Tuition</dt>
             <dd>{formatPrice(item.price_cents)}</dd>
+            {memberOffer ? (
+              <>
+                <dt>Your member price</dt>
+                <dd>
+                  {formatPrice(memberOffer.priceCents)}
+                  {memberOffer.covers === "account holder" ? " when you register yourself" : null}
+                </dd>
+              </>
+            ) : null}
           </dl>
           </section>
           <section className="registration-form">

@@ -154,6 +154,9 @@ type CartRegistration = {
   id: string;
   catalogItemId: string;
   status: "draft" | "confirmed" | "cancelled";
+  /** What a draft costs today, when the member price or a saved price differs. */
+  priceCents?: number;
+  memberPrice?: boolean;
 };
 
 export function CartContents({
@@ -169,7 +172,10 @@ export function CartContents({
   creditCents?: number | null;
   returnTo?: "checkout";
 }) {
-  const { items, removeItem, total } = useCart();
+  const { items, removeItem } = useCart();
+  const draftFor = (itemId: string) =>
+    registrations.find((entry) => entry.catalogItemId === itemId && entry.status === "draft");
+  const priceOf = (item: { id: string; priceCents: number }) => draftFor(item.id)?.priceCents ?? item.priceCents;
   const money = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
@@ -185,7 +191,7 @@ export function CartContents({
     0,
   );
   const experienceTotal = experienceItems.reduce(
-    (sum, item) => sum + item.priceCents * item.quantity,
+    (sum, item) => sum + priceOf(item) * item.quantity,
     0,
   );
   if (!items.length)
@@ -210,7 +216,8 @@ export function CartContents({
               <p className="eyebrow">{item.itemType}</p>
               <h2>{item.title}</h2>
               <p>
-                {item.quantity} × {money.format(item.priceCents / 100)}
+                {item.quantity} × {money.format(priceOf(item) / 100)}
+                {draftFor(item.id)?.memberPrice ? " (member price)" : null}
               </p>
             </div>
             <button onClick={() => removeItem(item.id)}>Remove</button>
@@ -219,7 +226,7 @@ export function CartContents({
       </div>
       <aside>
         <p className="eyebrow">Order summary</p>
-        <strong>{money.format(total / 100)}</strong>
+        <strong>{money.format((commerceTotal + experienceTotal) / 100)}</strong>
         {purchasableItems.length ? (
           <p>
             <b>Shop & membership checkout:</b>{" "}
@@ -274,7 +281,7 @@ export function CartContents({
                           />
                         </label>
                         <AccountCreditField availableCents={creditCents} />
-                        <PaymentOptionField priceCents={item.priceCents} />
+                        <PaymentOptionField priceCents={priceOf(item)} />
                         <button className="button">
                           Pay registration: {item.title}
                         </button>

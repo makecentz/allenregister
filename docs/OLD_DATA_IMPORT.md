@@ -20,7 +20,7 @@
 - Old classes and camp weeks are saved in `imported_program_history`, not in `registrations`, so sales, rosters and seat counts are unaffected.
 - The customer's page shows old and new activity together: member status, classes taken, tuition and donations. Staff edit contact details, balance and credit hold there (`customer_details`).
 - Old tuition, donation and membership figures stay in `imported_accounts` and never count as sales here. Converted memberships have no order, so they add no revenue.
-- Member prices are shown on class pages, but checkout charges everyone the standard price.
+- A converted membership gives the member price for classes (`20261227240000_member_class_pricing.sql`). An old membership that was not converted does not.
 - Old passwords, saved cards and staff notes marked private are not imported.
 
 ## Undo
