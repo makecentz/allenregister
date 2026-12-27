@@ -48,6 +48,26 @@ type Registration = {
   catalog_items: { title: string; item_type: string; starts_on: string | null; ends_on: string | null } | null;
 };
 
+type ImportedAccount = {
+  phone: string | null;
+  street: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  emergency_contact: string | null;
+  other_adults: string | null;
+  credit_hold: boolean;
+};
+type OldProgram = {
+  old_registration_id: number;
+  person_name: string;
+  kind: string;
+  title: string;
+  session_name: string | null;
+  starts_on: string | null;
+  ends_on: string | null;
+};
+
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 const yesNo = (value: boolean | null) => (value === null ? "—" : value ? "Yes" : "No");
 
@@ -76,7 +96,14 @@ export default async function CustomerProfilePage({
   const account = ((accountRows ?? []) as CustomerAccount[])[0];
   // Someone who signed up but never opened their account page has no profile yet.
   if (!profile && !account) notFound();
-  const [{ data: participants }, { data: camperProfiles }, { data: registrations }, { data: demo }] = await Promise.all([
+  const [
+    { data: participants },
+    { data: camperProfiles },
+    { data: registrations },
+    { data: demo },
+    { data: importedRow },
+    { data: oldProgramRows },
+  ] = await Promise.all([
     supabase.from("participants").select("id,first_name,last_name,birth_date").eq("account_id", accountId).order("first_name"),
     supabase.from("camper_profiles").select("*").eq("account_id", accountId).order("updated_at", { ascending: false }),
     supabase
@@ -85,10 +112,23 @@ export default async function CustomerProfilePage({
       .eq("account_id", accountId)
       .order("created_at", { ascending: false }),
     supabase.from("demo_records").select("record_id").eq("record_id", accountId).maybeSingle(),
+    supabase
+      .from("imported_accounts")
+      .select("phone,street,city,state,zip,emergency_contact,other_adults,credit_hold")
+      .eq("account_id", accountId)
+      .maybeSingle(),
+    supabase
+      .from("imported_program_history")
+      .select("old_registration_id,person_name,kind,title,session_name,starts_on,ends_on")
+      .eq("account_id", accountId)
+      .order("starts_on", { ascending: false }),
   ]);
   const kids = (participants ?? []) as Participant[];
   const camperById = new Map(((camperProfiles ?? []) as CamperProfile[]).map((entry) => [entry.participant_id, entry]));
   const latest = ((camperProfiles ?? []) as CamperProfile[])[0];
+  const imported = importedRow as ImportedAccount | null;
+  const oldPrograms = (oldProgramRows ?? []) as OldProgram[];
+  const contactPhone = latest?.guardian_phone || account?.phone;
   const contactEmail = latest?.guardian_email || account?.email;
   const regs = (registrations ?? []) as unknown as Registration[];
   const paid = regs.filter((entry) => entry.status === "confirmed").reduce((sum, entry) => sum + entry.price_cents, 0);
@@ -128,7 +168,7 @@ export default async function CustomerProfilePage({
         <article>
           <span>Phone</span>
           <strong className="customer-profile-contact">
-            {latest?.guardian_phone ? <a href={`tel:${latest.guardian_phone}`}>{latest.guardian_phone}</a> : "—"}
+            {contactPhone ? <a href={`tel:${contactPhone}`}>{contactPhone}</a> : "—"}
           </strong>
         </article>
         <article>
@@ -214,6 +254,55 @@ export default async function CustomerProfilePage({
       ) : (
         <p className="admin-empty">No campers or participants on this account yet.</p>
       )}
+
+      {imported ? (
+        <>
+          <h2 className="admin-section-title">Old system record</h2>
+          <article className="customer-camper">
+            <dl>
+              {(
+                [
+                  [
+                    "Address",
+                    [imported.street, imported.city, [imported.state, imported.zip].filter(Boolean).join(" ")]
+                      .filter(Boolean)
+                      .join(", "),
+                  ],
+                  ["Phone", imported.phone],
+                  ["Emergency contact", imported.emergency_contact],
+                  ["Other adults", imported.other_adults],
+                  ["Credit hold", imported.credit_hold ? "Yes, in the old system" : "No"],
+                ] as [string, string | null][]
+              ).map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value || "—"}</dd>
+                </div>
+              ))}
+            </dl>
+            {oldPrograms.length ? (
+              <div className="admin-table account-search-table">
+                <div className="admin-table-head">
+                  <span>Program</span>
+                  <span>Person</span>
+                  <span>Session</span>
+                  <span>Dates</span>
+                </div>
+                {oldPrograms.map((entry) => (
+                  <div className="admin-table-row" key={entry.old_registration_id}>
+                    <strong>{entry.title}</strong>
+                    <span>{entry.person_name}</span>
+                    <span>{entry.session_name ?? "—"}</span>
+                    <span>{formatDateRange(entry.starts_on, entry.ends_on)}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="admin-empty">No past classes or camp weeks in the old system.</p>
+            )}
+          </article>
+        </>
+      ) : null}
     </main>
   );
 }
