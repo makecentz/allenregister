@@ -35,7 +35,7 @@ export type RegistrationRecord = {
   status: string;
   price_cents: number;
   aftercare: boolean;
-  catalog_items: { title: string; item_type: string; starts_on: string | null; ends_on: string | null } | null;
+  catalog_items: { title: string; image_path?: string | null; item_type: string; starts_on: string | null; ends_on: string | null } | null;
 };
 export type OldProgram = {
   old_registration_id: number;
