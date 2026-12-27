@@ -7,13 +7,12 @@ import { participantProblem } from "@/lib/participant-validation";
 import {
   aftercarePriceCents,
   campAgeProblem,
+  camperDetailsFromForm,
   camperDetailsProblem,
   camperDetailsToRow,
   camperDocumentPathOk,
   isCamperDocumentKind,
   missingCamperDocuments,
-  type CamperDetails,
-  type YesNo,
 } from "@/lib/camp";
 
 export type CampFormState = { error?: string };
@@ -22,40 +21,6 @@ const WAIVER_VERSION = "2026-11-25";
 
 function value(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
-}
-
-function yesNo(formData: FormData, key: string): YesNo {
-  const answer = value(formData, key);
-  return answer === "yes" || answer === "no" ? answer : "";
-}
-
-function camperDetails(formData: FormData): CamperDetails {
-  return {
-    ageGroup: value(formData, "ageGroup"),
-    gender: value(formData, "gender"),
-    completedSchoolYear: yesNo(formData, "completedSchoolYear"),
-    gradeCompleted: value(formData, "gradeCompleted"),
-    pottyTrained: yesNo(formData, "pottyTrained"),
-    allergies: value(formData, "allergies"),
-    requiresMedication: yesNo(formData, "requiresMedication"),
-    medicationName: value(formData, "medicationName"),
-    medicationDosage: value(formData, "medicationDosage"),
-    medicationFrequency: value(formData, "medicationFrequency"),
-    medicationInstructions: value(formData, "medicationInstructions"),
-    physicianName: value(formData, "physicianName"),
-    physicianPhone: value(formData, "physicianPhone"),
-    medicalNotes: value(formData, "medicalNotes"),
-    guardianName: value(formData, "guardianName"),
-    guardianPhone: value(formData, "guardianPhone"),
-    guardianEmail: value(formData, "guardianEmail"),
-    emergencyName: value(formData, "emergencyName"),
-    emergencyRelationship: value(formData, "emergencyRelationship"),
-    emergencyPhone: value(formData, "emergencyPhone"),
-    authorizedPickups: value(formData, "authorizedPickups"),
-    friendRequests: value(formData, "friendRequests"),
-    behavioralNotes: value(formData, "behavioralNotes"),
-    photoPermission: yesNo(formData, "photoPermission"),
-  };
 }
 
 // Uploaded documents arrive as "<kind>|<storage path>" values.
@@ -84,7 +49,7 @@ export async function submitCampRegistration(
   const birthDate = value(formData, "birthDate");
   const weekIds = [...new Set(formData.getAll("weekIds").map(String))].filter(Boolean);
   const aftercareIds = new Set(formData.getAll("aftercareWeekIds").map(String));
-  const details = camperDetails(formData);
+  const details = camperDetailsFromForm(formData);
 
   if (!participantId) {
     const problem = participantProblem({ firstName, lastName, birthDate });

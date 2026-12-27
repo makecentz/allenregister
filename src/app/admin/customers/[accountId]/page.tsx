@@ -1,44 +1,18 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ageGroupLabel } from "@/lib/camp-roster";
+import type { CamperProfileRow } from "@/lib/camp";
+import { loadCamperDocuments } from "@/lib/camper-documents";
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/staff-access";
 import type { CustomerAccount } from "@/lib/account-hold";
 import { classHistory, memberStanding, type MembershipRecord, type OldProgram, type RegistrationRecord } from "@/lib/customer-history";
 import { AccountFlagPanel } from "./account-flag-panel";
+import { CamperPanel, type HouseholdMember } from "./camper-panel";
 import { CustomerDetailsPanel, DETAIL_COLUMNS, type CustomerDetails } from "./customer-details-panel";
 
 export const instant = false;
 
-type Participant = { id: string; first_name: string; last_name: string; birth_date: string | null; gender: string | null; is_account_holder: boolean };
-type CamperProfile = {
-  participant_id: string;
-  age_group: string | null;
-  gender: string | null;
-  grade_completed: string | null;
-  potty_trained: boolean | null;
-  completed_school_year: boolean | null;
-  allergies: string | null;
-  requires_medication: boolean | null;
-  medication_name: string | null;
-  medication_dosage: string | null;
-  medication_frequency: string | null;
-  medication_instructions: string | null;
-  physician_name: string | null;
-  physician_phone: string | null;
-  medical_notes: string | null;
-  guardian_name: string;
-  guardian_phone: string;
-  guardian_email: string | null;
-  emergency_name: string;
-  emergency_relationship: string | null;
-  emergency_phone: string;
-  authorized_pickups: string | null;
-  friend_requests: string | null;
-  behavioral_notes: string | null;
-  photo_permission: boolean;
-  updated_at: string;
-};
+type CamperForm = CamperProfileRow & { medications: string | null; updated_at: string };
 type ImportedAccount = {
   first_enrolled_on: string | null;
   last_enrolled_on: string | null;
@@ -57,7 +31,6 @@ const day = (value: string | null) =>
     : "—";
 // The calendar date at the Center, as YYYY-MM-DD.
 const localDate = (value: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(value);
-const yesNo = (value: boolean | null) => (value === null ? "—" : value ? "Yes" : "No");
 
 // A parent (household account): contact details, their campers with the
 // details from the camp form, and everything they've registered for.
@@ -66,10 +39,10 @@ export default async function CustomerProfilePage({
   searchParams,
 }: {
   params: Promise<{ accountId: string }>;
-  searchParams: Promise<{ message?: string; error?: string }>;
+  searchParams: Promise<{ message?: string; error?: string; camper?: string }>;
 }) {
   const { accountId } = await params;
-  const { message, error } = await searchParams;
+  const { message, error, camper: openCamper } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(accountId)) notFound();
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
@@ -122,13 +95,19 @@ export default async function CustomerProfilePage({
       .eq("status", "paid")
       .order("created_at", { ascending: false }),
   ]);
-  const kids = (participants ?? []) as Participant[];
-  const camperById = new Map(((camperProfiles ?? []) as CamperProfile[]).map((entry) => [entry.participant_id, entry]));
-  const latest = ((camperProfiles ?? []) as CamperProfile[])[0];
+  const kids = (participants ?? []) as HouseholdMember[];
+  const camperById = new Map(((camperProfiles ?? []) as CamperForm[]).map((entry) => [entry.participant_id, entry]));
+  const latest = ((camperProfiles ?? []) as CamperForm[])[0];
   const imported = importedRow as ImportedAccount | null;
   const details = detailsRow as CustomerDetails | null;
   const contactPhone = account?.phone || latest?.guardian_phone;
   const contactEmail = latest?.guardian_email || account?.email;
+  const documentsByCamper = await loadCamperDocuments(supabase, kids.map((kid) => kid.id));
+  const guardian = {
+    name: latest?.guardian_name || profile?.full_name || account?.full_name || "",
+    phone: latest?.guardian_phone || account?.phone || "",
+    email: latest?.guardian_email || account?.email || "",
+  };
   const registrationRows = (registrations ?? []) as unknown as RegistrationRecord[];
   const today = localDate(new Date());
   const historyError = registrationError ?? importedError ?? oldProgramError ?? membershipError ?? donationError;
@@ -229,54 +208,17 @@ export default async function CustomerProfilePage({
 
       <h2 className="admin-section-title">Campers</h2>
       {kids.length ? (
-        kids.map((kid) => {
-          const camper = camperById.get(kid.id);
-          const medication = camper?.requires_medication
-            ? [camper.medication_name, camper.medication_dosage, camper.medication_frequency, camper.medication_instructions]
-                .filter(Boolean)
-                .join(" · ")
-            : camper
-              ? "None"
-              : "—";
-          const details: [string, string][] = camper
-            ? [
-                ["Age group", ageGroupLabel(camper.age_group)],
-                ["Birth date", kid.birth_date ?? "—"],
-                ["Gender", camper.gender ?? kid.gender ?? "—"],
-                ["Grade completed", camper.grade_completed ?? "—"],
-                ["Completed a school year", yesNo(camper.completed_school_year)],
-                ["Potty trained", yesNo(camper.potty_trained)],
-                ["Allergies", camper.allergies ?? "—"],
-                ["Medication", medication],
-                ["Physician", [camper.physician_name, camper.physician_phone].filter(Boolean).join(" · ") || "—"],
-                ["Medical notes", camper.medical_notes ?? "—"],
-                ["Emergency contact", `${camper.emergency_name}${camper.emergency_relationship ? ` (${camper.emergency_relationship})` : ""} · ${camper.emergency_phone}`],
-                ["Authorized pickups", camper.authorized_pickups ?? "—"],
-                ["Friend requests", camper.friend_requests ?? "—"],
-                ["Behavioral notes", camper.behavioral_notes ?? "—"],
-                ["Photo permission", camper.photo_permission ? "Allow" : "Do not allow"],
-              ]
-            : [
-                ["Birth date", kid.birth_date ?? "—"],
-                ["Gender", kid.gender ?? "—"],
-              ];
-          return (
-            <article className="customer-camper" key={kid.id}>
-              <h3>
-                {kid.first_name} {kid.last_name}
-                {camper ? <span>Camper</span> : null}
-              </h3>
-              <dl>
-                {details.map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </article>
-          );
-        })
+        kids.map((kid) => (
+          <CamperPanel
+            accountId={accountId}
+            documents={documentsByCamper.get(kid.id) ?? []}
+            form={camperById.get(kid.id) ?? null}
+            guardian={guardian}
+            key={kid.id}
+            kid={kid}
+            open={openCamper === kid.id}
+          />
+        ))
       ) : (
         <p className="admin-empty">No campers or participants on this account yet.</p>
       )}

@@ -42,7 +42,7 @@ export async function loadCampYearRosters(
         .in("participant_id", participantIds)
     : { data: [] };
   const profileById = new Map(
-    ((profiles ?? []) as { participant_id: string; age_group: string | null; guardian_name: string; guardian_phone: string }[]).map(
+    ((profiles ?? []) as { participant_id: string; age_group: string | null; guardian_name: string | null; guardian_phone: string | null }[]).map(
       (profile) => [profile.participant_id, profile],
     ),
   );

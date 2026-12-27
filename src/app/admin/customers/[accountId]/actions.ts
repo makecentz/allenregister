@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { camperDetailsFromForm, camperDetailsToRow } from "@/lib/camp";
 import { parseBalance } from "@/lib/customer-history";
 import { requireStaffPermission } from "@/lib/staff-access";
 
@@ -69,4 +70,28 @@ export async function saveCustomerDetails(formData: FormData) {
   if (error) redirect(`${page}?error=${encodeURIComponent(error.message)}`);
   revalidatePath(page);
   redirect(`${page}?message=${encodeURIComponent("Customer details saved.")}`);
+}
+
+export async function saveCamperDetails(formData: FormData) {
+  const accountId = String(formData.get("accountId") ?? "");
+  const participantId = String(formData.get("participantId") ?? "");
+  const page = `/admin/customers/${encodeURIComponent(accountId)}`;
+  const back = (key: "message" | "error", text: string) =>
+    `${page}?camper=${encodeURIComponent(participantId)}&${key}=${encodeURIComponent(text)}`;
+  const { supabase } = await requireStaffPermission("customers", page);
+  const details = camperDetailsFromForm(formData);
+  const medication = [details.medicationName, details.medicationDosage, details.medicationFrequency, details.medicationInstructions];
+  // Medication details are only kept when the answer is yes, so don't drop them silently.
+  if (details.requiresMedication !== "yes" && medication.some(Boolean))
+    redirect(back("error", "To keep the medication details, set “Needs medication during camp” to Yes. Otherwise clear them."));
+  const { error } = await supabase.rpc("save_camper_details", {
+    p_participant_id: participantId,
+    p_first_name: String(formData.get("firstName") ?? ""),
+    p_last_name: String(formData.get("lastName") ?? ""),
+    p_birth_date: String(formData.get("birthDate") ?? "") || null,
+    p_details: camperDetailsToRow(details),
+  });
+  if (error) redirect(back("error", error.message));
+  revalidatePath(page);
+  redirect(back("message", "Camper details saved."));
 }
