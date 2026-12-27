@@ -236,7 +236,7 @@ export default async function AdminCampersPage({
                       {profile ? (
                         <>
                           <p><b>Pickup:</b> {profile.authorized_pickups ?? "Guardian only"}</p>
-                          <p><b>Photos:</b> {profile.photo_permission ? "Allowed" : profile.photo_permission === false ? "Do not allow" : "Not answered (do not share)"}</p>
+                          <p><b>Photos:</b> {profile.photo_permission ? "Allowed" : "Do not allow"}</p>
                           {profile.friend_requests ? <p><b>Friends:</b> {profile.friend_requests}</p> : null}
                         </>
                       ) : null}
