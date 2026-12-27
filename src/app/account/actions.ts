@@ -21,18 +21,18 @@ async function accountClient() {
 export async function saveProfile(formData: FormData) {
   const fullName = field(formData, "fullName");
   if (!fullName || fullName.length > 120)
-    redirect("/account?error=Enter+a+name+of+120+characters+or+fewer.");
+    redirect("/account?error=Enter+a+name+of+120+characters+or+fewer.#household");
   const { supabase, userId } = await accountClient();
   const { error: profileError } = await supabase
     .from("profiles")
     .upsert({ id: userId, full_name: fullName });
   if (profileError)
-    redirect(`/account?error=${encodeURIComponent(profileError.message)}`);
+    redirect(`/account?error=${encodeURIComponent(profileError.message)}#household`);
   const { error: authError } = await supabase.auth.updateUser({
     data: { full_name: fullName },
   });
   if (authError)
-    redirect(`/account?error=${encodeURIComponent(authError.message)}`);
+    redirect(`/account?error=${encodeURIComponent(authError.message)}#household`);
   const accountHolder = accountHolderName(fullName);
   if (accountHolder) {
     const { error: participantError } = await supabase
@@ -44,11 +44,11 @@ export async function saveProfile(formData: FormData) {
       .eq("account_id", userId)
       .eq("is_account_holder", true);
     if (participantError)
-      redirect(`/account?error=${encodeURIComponent(participantError.message)}`);
+      redirect(`/account?error=${encodeURIComponent(participantError.message)}#household`);
   }
   revalidatePath("/");
   revalidatePath("/account");
-  redirect("/account?message=Profile+saved.");
+  redirect("/account?message=Profile+saved.#household");
 }
 
 export async function saveParticipant(formData: FormData) {
@@ -57,7 +57,7 @@ export async function saveParticipant(formData: FormData) {
   const lastName = field(formData, "lastName");
   const birthDate = field(formData, "birthDate");
   const problem = participantProblem({ firstName, lastName, birthDate });
-  if (problem) redirect(`/account?error=${encodeURIComponent(problem)}`);
+  if (problem) redirect(`/account?error=${encodeURIComponent(problem)}#household`);
   const { supabase, userId } = await accountClient();
   const payload = {
     first_name: firstName,
@@ -73,9 +73,9 @@ export async function saveParticipant(formData: FormData) {
     : await supabase
         .from("participants")
         .insert({ ...payload, account_id: userId });
-  if (error) redirect(`/account?error=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/account?error=${encodeURIComponent(error.message)}#household`);
   revalidatePath("/account");
-  redirect("/account?message=Participant+saved.");
+  redirect("/account?message=Participant+saved.#household");
 }
 
 export async function withdrawScholarship(formData: FormData) {

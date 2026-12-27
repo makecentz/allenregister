@@ -11,9 +11,10 @@ export const CREDIT_KIND_LABELS: Record<string, string> = {
 
 /** Balance and the part not held by an open checkout, in cents. */
 export async function accountCreditSummary(supabase: Client, accountId: string) {
-  const { data } = await supabase.rpc("account_credit_summary", { p_account_id: accountId });
+  const { data, error } = await supabase.rpc("account_credit_summary", { p_account_id: accountId });
   const row = Array.isArray(data) ? data[0] : null;
   return {
+    unavailable: !!error || !row,
     balanceCents: Number(row?.balance_cents ?? 0),
     availableCents: Number(row?.available_cents ?? 0),
   };

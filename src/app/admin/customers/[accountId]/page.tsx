@@ -12,8 +12,8 @@ import {
   TentTree,
   Palette,
 } from "lucide-react";
-import { mural } from "../../overview-art";
-import { Initials } from "../../portal-ui";
+import { mural } from "@/components/portal/overview-art";
+import { Initials } from "@/components/portal/portal-ui";
 import { dollars } from "@/lib/portal-overview";
 import { can } from "@/lib/permissions";
 import { ProfilePanels } from "./profile-panels";
