@@ -18,6 +18,7 @@ import {
 } from "@/components/checkout-fields";
 import { scholarshipTypeLabel, todayIsoDate } from "@/lib/scholarships";
 import { withdrawFromWaitlist } from "@/app/waitlist/actions";
+import { loadDraftPrices } from "@/lib/member-pricing";
 import { isMembershipActive } from "@/lib/membership-status";
 import { todayIso } from "@/lib/participant-validation";
 import { CREDIT_KIND_LABELS, accountCreditSummary } from "@/lib/account-credit";
@@ -122,7 +123,7 @@ export default async function AccountPage({
     .eq("account_id", user.sub)
     .in("status", ["active", "past_due", "completed"])
     .order("created_at", { ascending: false });
-  const [credit, { data: creditEntries }] = await Promise.all([
+  const [credit, { data: creditEntries }, draftPrices] = await Promise.all([
     accountCreditSummary(supabase, user.sub),
     supabase
       .from("account_credit_entries")
@@ -130,6 +131,7 @@ export default async function AccountPage({
       .eq("account_id", user.sub)
       .order("created_at", { ascending: false })
       .limit(20),
+    loadDraftPrices(supabase),
   ]);
   const money = new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -206,8 +208,13 @@ export default async function AccountPage({
                           />
                         </label>
                         <AccountCreditField availableCents={credit.availableCents} />
+                        {draftPrices.get(registration.id)?.memberPrice ? (
+                          <p>
+                            Member price: {money.format(draftPrices.get(registration.id)!.priceCents / 100)}
+                          </p>
+                        ) : null}
                         <PaymentOptionField
-                          priceCents={registration.price_cents}
+                          priceCents={draftPrices.get(registration.id)?.priceCents ?? registration.price_cents}
                         />
                         <button className="button button-primary">
                           Pay tuition

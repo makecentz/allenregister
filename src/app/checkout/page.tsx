@@ -3,6 +3,7 @@ import { CartContents } from "@/components/cart";
 import { accountCreditSummary } from "@/lib/account-credit";
 import { SiteFrame } from "@/components/site-frame";
 import { createClient } from "@/lib/supabase/server";
+import { loadDraftPrices } from "@/lib/member-pricing";
 import { activeScholarshipPercent } from "@/lib/scholarships";
 
 export const instant = false;
@@ -41,15 +42,19 @@ export default async function CheckoutPage() {
         </main>
       </SiteFrame>
     );
-  const { data: registrations } = await supabase
-    .from("registrations")
-    .select("id,catalog_item_id,status")
-    .eq("account_id", user.sub)
-    .in("status", ["draft", "confirmed"]);
+  const [{ data: registrations }, draftPrices] = await Promise.all([
+    supabase
+      .from("registrations")
+      .select("id,catalog_item_id,status")
+      .eq("account_id", user.sub)
+      .in("status", ["draft", "confirmed"]),
+    loadDraftPrices(supabase),
+  ]);
   const cartRegistrations = (registrations ?? []).map((registration) => ({
     id: registration.id,
     catalogItemId: registration.catalog_item_id,
     status: registration.status as "draft" | "confirmed",
+    ...draftPrices.get(registration.id),
   }));
   const scholarshipPercent = await activeScholarshipPercent(supabase, user.sub);
   const credit = await accountCreditSummary(supabase, user.sub);
