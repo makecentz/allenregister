@@ -11,7 +11,8 @@ import {
   emptySpec,
   fieldsFor,
   formatCell,
-  humanize,
+  tableGroups,
+  tableTitle,
   MAX_ROWS,
   OP_OPTIONS,
   resultToCsv,
@@ -151,7 +152,7 @@ export function ReportBuilder({
         setResult(null);
       } else if (response.result) {
         setResult(response.result);
-        setRanName(title.trim() || `${humanize(target.table)} report`);
+        setRanName(title.trim() || `${tableTitle(target.table)} report`);
       }
     });
   }
@@ -230,10 +231,14 @@ export function ReportBuilder({
               }}
             >
               <option value="">Choose a table…</option>
-              {tables.map((table) => (
-                <option key={table.name} value={table.name}>
-                  {humanize(table.name)}
-                </option>
+              {tableGroups(tables).map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.names.map((name) => (
+                    <option key={name} value={name}>
+                      {tableTitle(name)}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </label>

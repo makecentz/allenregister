@@ -101,6 +101,27 @@ export function humanize(name: string) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+// Tables made for reports: old-system and current data already joined. Offered
+// first, in this order.
+const READY_MADE: Record<string, string> = {
+  report_customers: "Customers (all details, old and new)",
+  report_children: "Children and participants (with parent contact)",
+  report_class_history: "Classes and camp weeks taken (old and new)",
+};
+
+export function tableTitle(name: string) {
+  return READY_MADE[name] ?? humanize(name);
+}
+
+/** The table menu, split into the ready-made tables and all the others. */
+export function tableGroups(tables: SchemaTable[]) {
+  const names = tables.map((table) => table.name);
+  return [
+    { label: "Customer reports", names: Object.keys(READY_MADE).filter((name) => names.includes(name)) },
+    { label: "All tables", names: names.filter((name) => !(name in READY_MADE)) },
+  ].filter((group) => group.names.length);
+}
+
 /** Every field a table offers, its own columns first, then linked tables' columns. */
 export function fieldsFor(tables: SchemaTable[], tableName: string) {
   const table = tables.find((candidate) => candidate.name === tableName);
@@ -108,7 +129,7 @@ export function fieldsFor(tables: SchemaTable[], tableName: string) {
   const own = table.columns.map((column) => ({
     value: column.name,
     label: humanize(column.name) + (column.name.endsWith("_id") ? " (id)" : ""),
-    group: humanize(table.name),
+    group: tableTitle(table.name),
     type: column.type,
   }));
   const linked = table.columns.flatMap((column) => {

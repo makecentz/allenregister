@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSpec, fieldsFor, formatCell, resultToCsv, specForRun, type SchemaTable } from "@/lib/report-builder";
+import { cleanSpec, fieldsFor, formatCell, resultToCsv, specForRun, tableGroups, tableTitle, type SchemaTable } from "@/lib/report-builder";
 
 const tables: SchemaTable[] = [
   {
@@ -19,6 +19,16 @@ describe("custom report builder", () => {
       "participant_id",
       "participant_id.first_name",
     ]);
+  });
+
+  it("offers the ready-made customer tables first", () => {
+    const all = [...tables, { name: "report_class_history", columns: [] }, { name: "report_customers", columns: [] }];
+    expect(tableGroups(all).map((group) => group.names)).toEqual([
+      ["report_customers", "report_class_history"],
+      ["registrations", "participants"],
+    ]);
+    expect(tableGroups(tables)).toHaveLength(1);
+    expect(tableTitle("catalog_items")).toBe("Catalog items");
   });
 
   it("cleans saved specs", () => {

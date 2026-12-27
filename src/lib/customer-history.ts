@@ -88,7 +88,7 @@ export function classHistory(
       session: entry.session_name,
       starts_on: entry.starts_on,
       ends_on: entry.ends_on,
-      status: statusOf(entry.ends_on ?? entry.starts_on),
+      status: (entry.ends_on ?? entry.starts_on ?? "") >= today ? "Enrolled" : "Completed",
       price_cents: null,
       enrolled: true,
     })),

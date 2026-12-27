@@ -8,6 +8,16 @@
 4. Sort and choose how many rows to show (up to 5,000).
 5. Run it to see the results on the page, download a CSV, or print / save as PDF. Save it by name to run again later; opening a saved report runs it straight away.
 
+## Customer reports
+
+The table menu starts with three ready-made tables (`20261227250000_customer_report_views.sql`). They join data from the old system with current data and need the **Customers** permission.
+
+- **Customers:** one row per customer, with every contact detail, membership, classes and camp weeks taken, tuition, donations, balance, credit hold and flag. Staff accounts are left out, so the count matches the dashboard.
+- **Children and participants:** one row per person on an account, with their parent's contact details.
+- **Classes and camp weeks taken:** one row per enrollment from either system. Old rows have no price, because only each account's tuition total was imported.
+
+A detail added to `customer_details` later must also be added to `report_customers`; a database test checks this.
+
 ## Setup
 
 Run `supabase/migrations/20261217090000_custom_report_builder.sql` in Supabase. It adds the **Custom report builder** permission and gives it to every admin who already has **Reports**. The super user always has it and can grant or remove it on the Staff page.
