@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseBalance } from "@/lib/customer-history";
 import { requireStaffPermission } from "@/lib/staff-access";
 
 type FlagTool = "flag_account" | "unflag_account" | "add_account_note";
@@ -56,9 +57,15 @@ export async function saveCustomerDetails(formData: FormData) {
   const values = Object.fromEntries(
     DETAIL_FIELDS.map((field) => [field, String(formData.get(field) ?? "").trim() || null]),
   );
-  const { error } = await supabase
-    .from("customer_details")
-    .upsert({ id: accountId, ...values, do_not_contact: formData.get("do_not_contact") === "yes" });
+  const balance = parseBalance(String(formData.get("balance") ?? ""));
+  if (balance === undefined) redirect(`${page}?error=${encodeURIComponent("Enter the balance in dollars, like 25 or 12.50.")}`);
+  const { error } = await supabase.from("customer_details").upsert({
+    id: accountId,
+    ...values,
+    balance_cents: balance,
+    credit_hold: formData.get("credit_hold") === "yes",
+    do_not_contact: formData.get("do_not_contact") === "yes",
+  });
   if (error) redirect(`${page}?error=${encodeURIComponent(error.message)}`);
   revalidatePath(page);
   redirect(`${page}?message=${encodeURIComponent("Customer details saved.")}`);

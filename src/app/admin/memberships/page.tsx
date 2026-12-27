@@ -37,7 +37,7 @@ export default async function AdminMembershipsPage() {
         "id,account_id,status,starts_at,expires_at,created_at,catalog_items(title)",
       )
       .order("expires_at", { ascending: false })
-      .limit(100),
+      .limit(1000),
   ]);
   const membershipOrders = (membershipRows ?? []) as unknown as MembershipRecord[];
   const accountIds = [

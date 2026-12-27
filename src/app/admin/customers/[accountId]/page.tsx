@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { formatDateRange } from "@/lib/camp";
 import { ageGroupLabel } from "@/lib/camp-roster";
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/staff-access";
 import type { CustomerAccount } from "@/lib/account-hold";
+import { classHistory, memberStanding, type MembershipRecord, type OldProgram, type RegistrationRecord } from "@/lib/customer-history";
 import { AccountFlagPanel } from "./account-flag-panel";
 import { CustomerDetailsPanel, DETAIL_COLUMNS, type CustomerDetails } from "./customer-details-panel";
 
@@ -39,18 +39,7 @@ type CamperProfile = {
   photo_permission: boolean;
   updated_at: string;
 };
-type Registration = {
-  id: string;
-  participant_id: string;
-  status: string;
-  price_cents: number;
-  aftercare: boolean;
-  created_at: string;
-  catalog_items: { title: string; item_type: string; starts_on: string | null; ends_on: string | null } | null;
-};
-
 type ImportedAccount = {
-  credit_hold: boolean;
   first_enrolled_on: string | null;
   last_enrolled_on: string | null;
   tuition_cents: number | null;
@@ -58,25 +47,16 @@ type ImportedAccount = {
   donation_cents: number | null;
   last_donation_on: string | null;
   last_donation_cents: number | null;
-  balance_cents: number | null;
   membership_level: string | null;
   membership_expires_on: string | null;
 };
-type OldProgram = {
-  old_registration_id: number;
-  person_name: string;
-  kind: string;
-  title: string;
-  session_name: string | null;
-  starts_on: string | null;
-  ends_on: string | null;
-};
-
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 const day = (value: string | null) =>
   value
     ? new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`))
     : "—";
+// The calendar date at the Center, as YYYY-MM-DD.
+const localDate = (value: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(value);
 const yesNo = (value: boolean | null) => (value === null ? "—" : value ? "Yes" : "No");
 
 // A parent (household account): contact details, their campers with the
@@ -107,10 +87,12 @@ export default async function CustomerProfilePage({
   const [
     { data: participants },
     { data: camperProfiles },
-    { data: registrations },
-    { data: importedRow },
+    { data: registrations, error: registrationError },
+    { data: importedRow, error: importedError },
     { data: detailsRow, error: detailsError },
-    { data: oldProgramRows },
+    { data: oldProgramRows, error: oldProgramError },
+    { data: membershipRows, error: membershipError },
+    { data: donationRows, error: donationError },
   ] = await Promise.all([
     supabase.from("participants").select("id,first_name,last_name,birth_date,gender,is_account_holder").eq("account_id", accountId).order("first_name"),
     supabase.from("camper_profiles").select("*").eq("account_id", accountId).order("updated_at", { ascending: false }),
@@ -122,7 +104,7 @@ export default async function CustomerProfilePage({
     supabase
       .from("imported_accounts")
       .select(
-        "credit_hold,first_enrolled_on,last_enrolled_on,tuition_cents,donation_count,donation_cents,last_donation_on,last_donation_cents,balance_cents,membership_level,membership_expires_on",
+        "first_enrolled_on,last_enrolled_on,tuition_cents,donation_count,donation_cents,last_donation_on,last_donation_cents,membership_level,membership_expires_on",
       )
       .eq("account_id", accountId)
       .maybeSingle(),
@@ -132,17 +114,52 @@ export default async function CustomerProfilePage({
       .select("old_registration_id,person_name,kind,title,session_name,starts_on,ends_on")
       .eq("account_id", accountId)
       .order("starts_on", { ascending: false }),
+    supabase.from("memberships").select("status,expires_at,catalog_items(title)").eq("account_id", accountId),
+    supabase
+      .from("donations")
+      .select("amount_cents,created_at")
+      .eq("account_id", accountId)
+      .eq("status", "paid")
+      .order("created_at", { ascending: false }),
   ]);
   const kids = (participants ?? []) as Participant[];
   const camperById = new Map(((camperProfiles ?? []) as CamperProfile[]).map((entry) => [entry.participant_id, entry]));
   const latest = ((camperProfiles ?? []) as CamperProfile[])[0];
   const imported = importedRow as ImportedAccount | null;
-  const oldPrograms = (oldProgramRows ?? []) as OldProgram[];
   const details = detailsRow as CustomerDetails | null;
   const contactPhone = account?.phone || latest?.guardian_phone;
   const contactEmail = latest?.guardian_email || account?.email;
-  const regs = (registrations ?? []) as unknown as Registration[];
-  const paid = regs.filter((entry) => entry.status === "confirmed").reduce((sum, entry) => sum + entry.price_cents, 0);
+  const registrationRows = (registrations ?? []) as unknown as RegistrationRecord[];
+  const today = localDate(new Date());
+  const historyError = registrationError ?? importedError ?? oldProgramError ?? membershipError ?? donationError;
+
+  const standing = memberStanding((membershipRows ?? []) as unknown as MembershipRecord[], imported, today);
+  const classes = classHistory(
+    registrationRows,
+    (oldProgramRows ?? []) as OldProgram[],
+    new Map(kids.map((kid) => [kid.id, `${kid.first_name} ${kid.last_name}`])),
+    today,
+  );
+  const enrolled = classes.filter((entry) => entry.enrolled);
+  const enrollmentDates = [
+    ...enrolled.map((entry) => entry.starts_on),
+    imported?.first_enrolled_on,
+    imported?.last_enrolled_on,
+  ]
+    .filter((value): value is string => Boolean(value))
+    .sort();
+  const tuition =
+    (imported?.tuition_cents ?? 0) +
+    registrationRows.filter((entry) => entry.status === "confirmed").reduce((sum, entry) => sum + entry.price_cents, 0);
+
+  const donations = (donationRows ?? []) as { amount_cents: number; created_at: string }[];
+  const donationCount = (imported?.donation_count ?? 0) + donations.length;
+  const donated = (imported?.donation_cents ?? 0) + donations.reduce((sum, entry) => sum + entry.amount_cents, 0);
+  const lastDonation = donations[0]
+    ? `${money(donations[0].amount_cents)} on ${day(localDate(new Date(donations[0].created_at)))}`
+    : imported?.last_donation_cents
+      ? `${money(imported.last_donation_cents)} on ${day(imported.last_donation_on)}`
+      : "—";
 
   return (
     <main className="admin-page customer-profile">
@@ -150,6 +167,14 @@ export default async function CustomerProfilePage({
         <div>
           <p className="eyebrow">Parent profile</p>
           <h1>{profile?.full_name || account?.full_name || "Allens Lane customer"}</h1>
+          {historyError ? null : (
+            <p className="member-status">
+              <span className={`member-badge ${standing.state}`}>{standing.state === "member" ? "Member" : "Not a member"}</span>
+              {standing.state === "none"
+                ? null
+                : `${standing.plan}, ${standing.state === "member" ? "through" : "ended"} ${day(standing.until)}`}
+            </p>
+          )}
         </div>
         <div>
           <Link className="admin-home" href="/admin/customers">
@@ -163,6 +188,9 @@ export default async function CustomerProfilePage({
 
       {message ? <p className="success-message">{message}</p> : null}
       {error ? <p className="form-error">{error}</p> : null}
+      {historyError ? (
+        <p className="form-error">Membership, classes and giving could not load completely: {historyError.message}</p>
+      ) : null}
       {account?.flagged_at ? (
         <p className="form-error">
           This account is flagged to call the office. <a href="#account-flag">See the flag and notes</a>
@@ -187,8 +215,8 @@ export default async function CustomerProfilePage({
           <strong>{kids.length}</strong>
         </article>
         <article>
-          <span>Paid registrations</span>
-          <strong>{money(paid)}</strong>
+          <span>Classes taken</span>
+          <strong>{enrolled.length}</strong>
         </article>
       </section>
 
@@ -232,7 +260,6 @@ export default async function CustomerProfilePage({
                 ["Birth date", kid.birth_date ?? "—"],
                 ["Gender", kid.gender ?? "—"],
               ];
-          const kidRegs = regs.filter((entry) => entry.participant_id === kid.id);
           return (
             <article className="customer-camper" key={kid.id}>
               <h3>
@@ -247,28 +274,6 @@ export default async function CustomerProfilePage({
                   </div>
                 ))}
               </dl>
-              {kidRegs.length ? (
-                <div className="admin-table customer-registrations">
-                  <div className="admin-table-head">
-                    <span>Program</span>
-                    <span>Dates</span>
-                    <span>Aftercare</span>
-                    <span>Status</span>
-                    <span>Price</span>
-                  </div>
-                  {kidRegs.map((entry) => (
-                    <div className="admin-table-row" key={entry.id}>
-                      <strong>{entry.catalog_items?.title ?? "Program"}</strong>
-                      <span>{formatDateRange(entry.catalog_items?.starts_on ?? null, entry.catalog_items?.ends_on ?? null)}</span>
-                      <span>{entry.catalog_items?.item_type === "camp" ? (entry.aftercare ? "Yes" : "No") : "—"}</span>
-                      <span>{entry.status === "confirmed" ? "Paid" : entry.status.replace("_", " ")}</span>
-                      <span>{money(entry.price_cents)}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="admin-empty">No registrations yet.</p>
-              )}
             </article>
           );
         })
@@ -276,67 +281,68 @@ export default async function CustomerProfilePage({
         <p className="admin-empty">No campers or participants on this account yet.</p>
       )}
 
-      {imported ? (
-        <>
-          <h2 className="admin-section-title">Old system record</h2>
-          <article className="customer-camper">
-            <dl>
-              {(
-                [
-                  [
-                    "Membership",
-                    imported.membership_level
-                      ? `${imported.membership_level}, ${
-                          (imported.membership_expires_on ?? "") >= new Date().toISOString().slice(0, 10) ? "expires" : "expired"
-                        } ${day(imported.membership_expires_on)}`
-                      : null,
-                  ],
-                  ["First enrolled", day(imported.first_enrolled_on)],
-                  ["Last enrolled", day(imported.last_enrolled_on)],
-                  ["Tuition paid", imported.tuition_cents === null ? null : money(imported.tuition_cents)],
-                  [
-                    "Donations",
-                    imported.donation_cents === null ? null : `${money(imported.donation_cents)} across ${imported.donation_count}`,
-                  ],
-                  [
-                    "Last donation",
-                    imported.last_donation_cents === null
-                      ? null
-                      : `${money(imported.last_donation_cents)} on ${day(imported.last_donation_on)}`,
-                  ],
-                  ["Account balance", imported.balance_cents === null ? null : money(imported.balance_cents)],
-                  ["Credit hold", imported.credit_hold ? "Yes, in the old system" : "No"],
-                ] as [string, string | null][]
-              ).map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value || "—"}</dd>
-                </div>
-              ))}
-            </dl>
-            {oldPrograms.length ? (
-              <div className="admin-table account-search-table">
-                <div className="admin-table-head">
-                  <span>Program</span>
-                  <span>Person</span>
-                  <span>Session</span>
-                  <span>Dates</span>
-                </div>
-                {oldPrograms.map((entry) => (
-                  <div className="admin-table-row" key={entry.old_registration_id}>
-                    <strong>{entry.title}</strong>
-                    <span>{entry.person_name}</span>
-                    <span>{entry.session_name ?? "—"}</span>
-                    <span>{formatDateRange(entry.starts_on, entry.ends_on)}</span>
-                  </div>
-                ))}
+      <h2 className="admin-section-title">Classes taken</h2>
+      <article className="customer-camper">
+        <dl>
+          <div>
+            <dt>First enrolled</dt>
+            <dd>{day(enrollmentDates[0] ?? null)}</dd>
+          </div>
+          <div>
+            <dt>Last enrolled</dt>
+            <dd>{day(enrollmentDates.at(-1) ?? null)}</dd>
+          </div>
+          <div>
+            <dt>Tuition paid</dt>
+            <dd>{money(tuition)}</dd>
+          </div>
+        </dl>
+        {classes.length ? (
+          <div className="admin-table class-history-table">
+            <div className="admin-table-head">
+              <span>Program</span>
+              <span>Person</span>
+              <span>Type</span>
+              <span>Dates</span>
+              <span>Status</span>
+              <span>Price</span>
+            </div>
+            {classes.map((entry) => (
+              <div className="admin-table-row" key={entry.key}>
+                <strong>{entry.title}</strong>
+                <span>{entry.person}</span>
+                <span>{entry.kind}</span>
+                <span>
+                  {entry.starts_on ? `${day(entry.starts_on)}${entry.ends_on && entry.ends_on !== entry.starts_on ? ` – ${day(entry.ends_on)}` : ""}` : (entry.session ?? "—")}
+                  {entry.starts_on && entry.session ? <small className="admin-row-note">{entry.session}</small> : null}
+                </span>
+                <span className="class-history-status">{entry.status}</span>
+                <span>{entry.price_cents === null ? "—" : money(entry.price_cents)}</span>
               </div>
-            ) : (
-              <p className="admin-empty">No past classes or camp weeks in the old system.</p>
-            )}
-          </article>
-        </>
-      ) : null}
+            ))}
+          </div>
+        ) : (
+          <p className="admin-empty">No classes or camp weeks yet.</p>
+        )}
+      </article>
+
+      <h2 className="admin-section-title">Donations</h2>
+      <article className="customer-camper">
+        <dl>
+          <div>
+            <dt>Total given</dt>
+            <dd>{money(donated)}</dd>
+          </div>
+          <div>
+            <dt>Number of donations</dt>
+            <dd>{donationCount}</dd>
+          </div>
+          <div>
+            <dt>Last donation</dt>
+            <dd>{lastDonation}</dd>
+          </div>
+        </dl>
+      </article>
 
       <div id="account-flag">
         {accountError ? (
