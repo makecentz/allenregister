@@ -6,7 +6,8 @@
 
 1. Run `20261227170000_create_account_flags.sql`, then `20261227190000_create_imported_families.sql`.
 2. Run the import files in order. Each one prints how many accounts, children and history rows it added. Running a file twice is safe: people already imported are skipped.
-3. Delete the saved import queries from the SQL editor afterwards, because they contain customer details.
+3. Run `20261227210000_customer_details.sql`, then the private `customer-details.sql` file. It fills profile fields, lifetime totals, old memberships and shared staff notes. It only fills blanks, so staff edits are kept.
+4. Delete the saved import queries from the SQL editor afterwards, because they contain customer details.
 
 ## What happens
 
@@ -15,7 +16,8 @@
 - Nobody is emailed. People get in with **Forgot password** on the sign-in page.
 - Imported people start as *unsubscribed* in the Mailer.
 - Old classes and camp weeks are saved in `imported_program_history`, not in `registrations`, so sales, rosters and seat counts are unaffected.
-- Old passwords, saved cards, balances, donations and staff notes are not imported.
+- Staff edit contact details on the customer's page (`customer_details`). Old tuition, donation, balance and membership figures are kept as history in `imported_accounts` and never count as sales here. An old membership does not give member pricing.
+- Old passwords, saved cards and staff notes marked private are not imported.
 
 ## Undo
 
