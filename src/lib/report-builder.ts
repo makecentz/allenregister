@@ -105,7 +105,7 @@ export function humanize(name: string) {
 // first, in this order.
 const READY_MADE: Record<string, string> = {
   report_customers: "Customers (all details, old and new)",
-  report_children: "Children and participants (with parent contact)",
+  report_children: "Campers and children (camp form answers, parent contact)",
   report_class_history: "Classes and camp weeks taken (old and new)",
 };
 

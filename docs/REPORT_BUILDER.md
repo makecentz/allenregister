@@ -13,10 +13,10 @@
 The table menu starts with three ready-made tables (`20261227250000_customer_report_views.sql`). They join data from the old system with current data and need the **Customers** permission.
 
 - **Customers:** one row per customer, with every contact detail, membership, classes and camp weeks taken, tuition, donations, balance, credit hold and flag. Staff accounts are left out, so the count matches the dashboard.
-- **Children and participants:** one row per person on an account, with their parent's contact details.
+- **Campers and children:** one row per person on an account, with every camp form answer, which documents are uploaded, and their parent's contact details (`20261227270000_camper_report_fields.sql`). Photo waiver is yes only when the answer was yes. Unanswered counts as no.
 - **Classes and camp weeks taken:** one row per enrollment from either system. Old rows have no price, because only each account's tuition total was imported.
 
-A detail added to `customer_details` later must also be added to `report_customers`; a database test checks this.
+A detail added to `customer_details` later must also be added to `report_customers`; a database test checks this. The same goes for a new camp form question and `report_children`.
 
 ## Setup
 

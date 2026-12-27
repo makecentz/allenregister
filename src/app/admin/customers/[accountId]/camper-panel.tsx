@@ -23,7 +23,7 @@ type Guardian = { name: string; phone: string; email: string };
 type Field = {
   key: keyof CamperDetails;
   label: string;
-  type?: "tel" | "email" | "area";
+  type?: "tel" | "email" | "area" | "check";
   max?: number;
   options?: { value: string; label: string }[];
 };
@@ -67,11 +67,7 @@ const SECTIONS: { title: string; fields: Field[] }[] = [
       { key: "emergencyPhone", label: "Emergency contact phone", type: "tel", max: 40 },
       { key: "emergencyRelationship", label: "Emergency contact relationship", max: 100 },
       { key: "authorizedPickups", label: "Authorized pick-up list", type: "area", max: 2000 },
-      {
-        key: "photoPermission",
-        label: "Photo permission",
-        options: [{ value: "yes", label: "Allow" }, { value: "no", label: "Do not allow" }],
-      },
+      { key: "photoPermission", label: "Photo waiver", type: "check" },
     ],
   },
   {
@@ -85,8 +81,9 @@ const SECTIONS: { title: string; fields: Field[] }[] = [
 
 // The old system says Female and Male; the camp form says Girl and Boy.
 const formGender = (value: string | null) => ({ Female: "Girl", Male: "Boy" })[value ?? ""] ?? value ?? "";
+// A checkbox is yes when checked and no otherwise, answered or not.
 const shown = (field: Field, value: string) =>
-  field.options?.find((option) => option.value === value)?.label ?? (value || "—");
+  field.type === "check" ? (value === "yes" ? "Yes" : "No") : field.options?.find((option) => option.value === value)?.label ?? (value || "—");
 
 // One person in the household. Clicking the name opens everything the camp
 // registration form asks, with a form for staff to edit it.
@@ -196,6 +193,13 @@ export function CamperPanel({
               </label>
               {SECTIONS.flatMap((section) => section.fields).map((field) => {
                 const value = draft[field.key];
+                if (field.type === "check")
+                  return (
+                    <label className="customer-details-check" key={field.key}>
+                      <input defaultChecked={value === "yes"} name={field.key} type="checkbox" value="yes" />
+                      {field.label} (checked means yes)
+                    </label>
+                  );
                 return (
                   <label key={field.key}>
                     {field.label}

@@ -79,7 +79,9 @@ export async function saveCamperDetails(formData: FormData) {
   const back = (key: "message" | "error", text: string) =>
     `${page}?camper=${encodeURIComponent(participantId)}&${key}=${encodeURIComponent(text)}`;
   const { supabase } = await requireStaffPermission("customers", page);
-  const details = camperDetailsFromForm(formData);
+  const answers = camperDetailsFromForm(formData);
+  // An unchecked box is not sent at all, and it means no.
+  const details = { ...answers, photoPermission: answers.photoPermission || ("no" as const) };
   const medication = [details.medicationName, details.medicationDosage, details.medicationFrequency, details.medicationInstructions];
   // Medication details are only kept when the answer is yes, so don't drop them silently.
   if (details.requiresMedication !== "yes" && medication.some(Boolean))
