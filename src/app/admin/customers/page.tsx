@@ -53,21 +53,56 @@ function AccountList({ accounts }: { accounts: CustomerAccount[] }) {
   );
 }
 
-export default async function AdminCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q } = await searchParams;
+type ListedAccount = {
+  account_id: string;
+  full_name: string;
+  email: string | null;
+  children: number;
+  imported: boolean;
+  total: number;
+};
+const PAGE_SIZE = 50;
+
+function listHref(childrenOnly: boolean, page: number) {
+  const query = new URLSearchParams();
+  if (childrenOnly) query.set("children", "1");
+  if (page > 1) query.set("page", String(page));
+  return `/admin/customers${query.size ? `?${query}` : ""}#all-accounts`;
+}
+
+export default async function AdminCustomersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; children?: string; page?: string }>;
+}) {
+  const { q, children, page: pageParam } = await searchParams;
   const search = (q ?? "").trim();
+  const childrenOnly = children === "1";
+  const page = Math.min(Math.max(Number.parseInt(pageParam ?? "1", 10) || 1, 1), 10000);
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   if (!user) redirect("/login?next=/admin/customers");
   await requirePagePermission(supabase, user.sub, "customers");
 
-  const [{ data: flaggedRows, error: flaggedError }, { data: matchRows, error: searchError }] = await Promise.all([
+  const [
+    { data: flaggedRows, error: flaggedError },
+    { data: matchRows, error: searchError },
+    { data: listedRows, error: listError },
+  ] = await Promise.all([
     supabase.rpc("find_customer_accounts", { p_search: "" }),
     search
       ? supabase.rpc("find_customer_accounts", { p_search: search })
       : Promise.resolve({ data: [], error: null }),
+    supabase.rpc("list_customer_accounts", {
+      p_children_only: childrenOnly,
+      p_limit: PAGE_SIZE,
+      p_offset: (page - 1) * PAGE_SIZE,
+    }),
   ]);
+  const listed = (listedRows ?? []) as ListedAccount[];
+  const listedTotal = Number(listed[0]?.total ?? 0);
+  const lastPage = Math.max(Math.ceil(listedTotal / PAGE_SIZE), 1);
   const flagged = (flaggedRows ?? []) as CustomerAccount[];
   const matches = (matchRows ?? []) as CustomerAccount[];
   const flaggedIds = new Set(flagged.map((account) => account.account_id));
@@ -177,6 +212,7 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
           <AccountList accounts={flagged} />
         </>
       ) : null}
+      <h2 className="admin-section-title">Customers with activity</h2>
       <section className="report-grid">
         <article>
           <span>Customers</span>
@@ -240,6 +276,52 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
           </p>
         )}
       </section>
+      <h2 className="admin-section-title" id="all-accounts">
+        All accounts
+      </h2>
+      <p className="admin-page-intro">
+        {childrenOnly ? (
+          <>
+            Showing accounts with children. <Link href={listHref(false, 1)}>Show every account</Link>
+          </>
+        ) : (
+          <>
+            Showing every account. <Link href={listHref(true, 1)}>Show only accounts with children</Link>
+          </>
+        )}
+      </p>
+      {listError ? <p className="form-error">The account list could not load: {listError.message}</p> : null}
+      {listed.length ? (
+        <>
+          <div className="admin-table account-search-table">
+            <div className="admin-table-head">
+              <span>Name</span>
+              <span>Email</span>
+              <span>Children</span>
+              <span>Source</span>
+            </div>
+            {listed.map((account) => (
+              <div className="admin-table-row" key={account.account_id}>
+                <strong>
+                  <Link href={`/admin/customers/${account.account_id}`}>{account.full_name || "Allens Lane customer"}</Link>
+                </strong>
+                <span>{account.email ?? "—"}</span>
+                <span>{account.children || "—"}</span>
+                <span>{account.imported ? "Old system" : "Signed up here"}</span>
+              </div>
+            ))}
+          </div>
+          <p className="admin-page-intro">
+            {page > 1 ? <Link href={listHref(childrenOnly, page - 1)}>← Previous</Link> : null} Page {page} of {lastPage} (
+            {listedTotal.toLocaleString("en-US")} accounts){" "}
+            {page < lastPage ? <Link href={listHref(childrenOnly, page + 1)}>Next →</Link> : null}
+          </p>
+        </>
+      ) : listError ? null : (
+        <p className="admin-empty">
+          No accounts on this page. <Link href={listHref(childrenOnly, 1)}>Back to the first page</Link>
+        </p>
+      )}
     </main>
   );
 }
