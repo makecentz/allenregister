@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { loadStaffAccess } from "@/lib/staff-access";
@@ -5,6 +6,8 @@ import { taskDates } from "@/lib/staff-tasks";
 
 // Request-scoped only. Permission checks on pages and mutations remain independent.
 export const portalData = cache(async () => {
+  // Task deadlines are relative to the current Philadelphia day, including during partial prefetches.
+  await connection();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
