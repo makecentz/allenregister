@@ -2,15 +2,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
 import {
-  CAMPER_DOCUMENT_BUCKET,
-  CAMPER_DOCUMENT_KINDS,
   CAMPER_PROFILE_COLUMNS,
   ageOn,
-  camperDocumentDisplayName,
   formatDateRange,
   missingCamperDocuments,
   type CamperProfileRow,
 } from "@/lib/camp";
+import { loadCamperDocuments } from "@/lib/camper-documents";
 import { createClient } from "@/lib/supabase/server";
 import "./campers.css";
 import { requirePagePermission } from "@/lib/staff-access";
@@ -73,34 +71,7 @@ export default async function AdminCampersPage({
         .select(`${CAMPER_PROFILE_COLUMNS},school_grade,medications`)
         .in("participant_id", participantIds)
     : { data: [] };
-  const { data: documentRows } = participantIds.length
-    ? await supabase
-        .from("camper_documents")
-        .select("participant_id,kind,storage_path,created_at")
-        .in("participant_id", participantIds)
-        .order("created_at", { ascending: false })
-    : { data: [] };
-  const signed = documentRows?.length
-    ? (
-        await supabase.storage
-          .from(CAMPER_DOCUMENT_BUCKET)
-          .createSignedUrls(documentRows.map((row) => row.storage_path), 60 * 60)
-      ).data ?? []
-    : [];
-  const urlByPath = new Map(signed.map((entry) => [entry.path, entry.signedUrl]));
-  const documentsById = new Map<string, { kind: string; label: string; name: string; url: string | null }[]>();
-  for (const row of documentRows ?? []) {
-    const list = documentsById.get(row.participant_id) ?? [];
-    // Newest first, so keep only the latest upload of each kind.
-    if (list.some((entry) => entry.kind === row.kind)) continue;
-    list.push({
-      kind: row.kind,
-      label: CAMPER_DOCUMENT_KINDS.find((entry) => entry.kind === row.kind)?.label ?? row.kind,
-      name: camperDocumentDisplayName(row.storage_path),
-      url: urlByPath.get(row.storage_path) ?? null,
-    });
-    documentsById.set(row.participant_id, list);
-  }
+  const documentsById = await loadCamperDocuments(supabase, participantIds);
   const profileById = new Map(
     ((profiles ?? []) as CamperProfile[]).map((profile) => [profile.participant_id, profile]),
   );
@@ -214,7 +185,9 @@ export default async function AdminCampersPage({
                           ) : profile.medications ? (
                             <p><b>Medications:</b> {profile.medications}</p>
                           ) : (
-                            <p><b>Medication:</b> None at camp</p>
+                            <p>
+                              <b>Medication:</b> {profile.requires_medication === false ? "None at camp" : "Not answered"}
+                            </p>
                           )}
                           {profile.physician_name ? (
                             <p>
@@ -243,8 +216,8 @@ export default async function AdminCampersPage({
                       {profile ? (
                         <>
                           <p>
-                            <b>Guardian:</b> {profile.guardian_name},{" "}
-                            <a href={`tel:${profile.guardian_phone}`}>{profile.guardian_phone}</a>
+                            <b>Guardian:</b> {profile.guardian_name ?? "Not answered"},{" "}
+                            {profile.guardian_phone ? <a href={`tel:${profile.guardian_phone}`}>{profile.guardian_phone}</a> : "no phone"}
                             {profile.guardian_email ? (
                               <>
                                 , <a href={`mailto:${profile.guardian_email}`}>{profile.guardian_email}</a>
@@ -252,9 +225,9 @@ export default async function AdminCampersPage({
                             ) : null}
                           </p>
                           <p>
-                            <b>Emergency:</b> {profile.emergency_name}
+                            <b>Emergency:</b> {profile.emergency_name ?? "Not answered"}
                             {profile.emergency_relationship ? ` (${profile.emergency_relationship})` : ""},{" "}
-                            <a href={`tel:${profile.emergency_phone}`}>{profile.emergency_phone}</a>
+                            {profile.emergency_phone ? <a href={`tel:${profile.emergency_phone}`}>{profile.emergency_phone}</a> : "no phone"}
                           </p>
                         </>
                       ) : null}
@@ -263,7 +236,7 @@ export default async function AdminCampersPage({
                       {profile ? (
                         <>
                           <p><b>Pickup:</b> {profile.authorized_pickups ?? "Guardian only"}</p>
-                          <p><b>Photos:</b> {profile.photo_permission ? "Allowed" : "Do not allow"}</p>
+                          <p><b>Photos:</b> {profile.photo_permission ? "Allowed" : profile.photo_permission === false ? "Do not allow" : "Not answered (do not share)"}</p>
                           {profile.friend_requests ? <p><b>Friends:</b> {profile.friend_requests}</p> : null}
                         </>
                       ) : null}

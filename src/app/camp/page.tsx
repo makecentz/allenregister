@@ -67,7 +67,7 @@ export default async function CampPage({
   let campers: HouseholdCamper[] = [];
   let guardianDefaults = { name: "", phone: "", email: "" };
   if (user) {
-    const [{ data: participants }, { data: profiles }, { data: profile }, { data: documents }] = await Promise.all([
+    const [{ data: participants }, { data: profiles }, { data: profile }, { data: documents }, { data: phoneOnFile }] = await Promise.all([
       supabase
         .from("participants")
         .select("id,first_name,last_name,birth_date,is_account_holder")
@@ -81,6 +81,7 @@ export default async function CampPage({
         .order("updated_at", { ascending: false }),
       supabase.from("profiles").select("full_name").eq("id", user.sub).maybeSingle(),
       supabase.from("camper_documents").select("participant_id,kind").eq("account_id", user.sub),
+      supabase.rpc("my_phone_number"),
     ]);
     const detailsById = new Map(
       ((profiles ?? []) as (CamperProfileRow & { updated_at: string })[]).map((row) => [
@@ -99,9 +100,10 @@ export default async function CampPage({
         .map((document) => document.kind),
     }));
     const latest = profiles?.[0];
+    const accountName = typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : "";
     guardianDefaults = {
-      name: latest?.guardian_name || profile?.full_name || "",
-      phone: latest?.guardian_phone || "",
+      name: latest?.guardian_name || profile?.full_name || accountName,
+      phone: latest?.guardian_phone || (typeof phoneOnFile === "string" ? phoneOnFile : ""),
       email: latest?.guardian_email || (typeof user.email === "string" ? user.email : ""),
     };
   }

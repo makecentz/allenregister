@@ -134,16 +134,16 @@ export type CamperProfileRow = {
   physician_name: string | null;
   physician_phone: string | null;
   medical_notes: string | null;
-  guardian_name: string;
-  guardian_phone: string;
+  guardian_name: string | null;
+  guardian_phone: string | null;
   guardian_email: string | null;
-  emergency_name: string;
+  emergency_name: string | null;
   emergency_relationship: string | null;
-  emergency_phone: string;
+  emergency_phone: string | null;
   authorized_pickups: string | null;
   friend_requests: string | null;
   behavioral_notes: string | null;
-  photo_permission: boolean;
+  photo_permission: boolean | null;
 };
 
 export const CAMPER_PROFILE_COLUMNS =
@@ -167,16 +167,32 @@ export function camperDetailsFromRow(row: CamperProfileRow): CamperDetails {
     physicianName: row.physician_name ?? "",
     physicianPhone: row.physician_phone ?? "",
     medicalNotes: row.medical_notes ?? "",
-    guardianName: row.guardian_name,
-    guardianPhone: row.guardian_phone,
+    guardianName: row.guardian_name ?? "",
+    guardianPhone: row.guardian_phone ?? "",
     guardianEmail: row.guardian_email ?? "",
-    emergencyName: row.emergency_name,
+    emergencyName: row.emergency_name ?? "",
     emergencyRelationship: row.emergency_relationship ?? "",
-    emergencyPhone: row.emergency_phone,
+    emergencyPhone: row.emergency_phone ?? "",
     authorizedPickups: row.authorized_pickups ?? "",
     friendRequests: row.friend_requests ?? "",
     behavioralNotes: row.behavioral_notes ?? "",
-    photoPermission: row.photo_permission ? "yes" : "no",
+    photoPermission: yesNo(row.photo_permission),
+  };
+}
+
+/** Reads the answers from a submitted form whose inputs use the CamperDetails names. */
+export function camperDetailsFromForm(formData: FormData): CamperDetails {
+  const text = (key: string) => String(formData.get(key) ?? "").trim();
+  const choice = (key: string): YesNo => {
+    const answer = text(key);
+    return answer === "yes" || answer === "no" ? answer : "";
+  };
+  return {
+    ...(Object.fromEntries(Object.keys(EMPTY_CAMPER_DETAILS).map((key) => [key, text(key)])) as CamperDetails),
+    completedSchoolYear: choice("completedSchoolYear"),
+    pottyTrained: choice("pottyTrained"),
+    requiresMedication: choice("requiresMedication"),
+    photoPermission: choice("photoPermission"),
   };
 }
 
@@ -200,16 +216,16 @@ export function camperDetailsToRow(details: CamperDetails) {
     physician_name: blank(details.physicianName),
     physician_phone: blank(details.physicianPhone),
     medical_notes: blank(details.medicalNotes),
-    guardian_name: details.guardianName.trim(),
-    guardian_phone: details.guardianPhone.trim(),
+    guardian_name: blank(details.guardianName),
+    guardian_phone: blank(details.guardianPhone),
     guardian_email: blank(details.guardianEmail.toLowerCase()),
-    emergency_name: details.emergencyName.trim(),
+    emergency_name: blank(details.emergencyName),
     emergency_relationship: blank(details.emergencyRelationship),
-    emergency_phone: details.emergencyPhone.trim(),
+    emergency_phone: blank(details.emergencyPhone),
     authorized_pickups: blank(details.authorizedPickups),
     friend_requests: blank(details.friendRequests),
     behavioral_notes: blank(details.behavioralNotes),
-    photo_permission: details.photoPermission === "yes",
+    photo_permission: details.photoPermission === "" ? null : details.photoPermission === "yes",
   };
 }
 

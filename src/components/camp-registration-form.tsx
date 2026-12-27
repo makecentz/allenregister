@@ -79,7 +79,12 @@ export function CampRegistrationForm({
     const camper = campers.find((entry) => entry.id === id);
     setDetails(
       camper?.details
-        ? { ...camper.details, guardianEmail: camper.details.guardianEmail || guardianDefaults.email }
+        ? {
+            ...camper.details,
+            guardianName: camper.details.guardianName || guardianDefaults.name,
+            guardianPhone: camper.details.guardianPhone || guardianDefaults.phone,
+            guardianEmail: camper.details.guardianEmail || guardianDefaults.email,
+          }
         : blankDetails,
     );
   };

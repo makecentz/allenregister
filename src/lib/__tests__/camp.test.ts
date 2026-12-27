@@ -5,6 +5,8 @@ import {
   ageOn,
   campAgeProblem,
   camperDetailsProblem,
+  camperDetailsFromForm,
+  camperDetailsFromRow,
   camperDetailsToRow,
   camperDocumentPathOk,
   currentCampYear,
@@ -88,6 +90,11 @@ describe("camperDetailsToRow", () => {
     expect(row.potty_trained).toBe(true);
     expect(row.photo_permission).toBe(false);
     expect(camperDetailsToRow({ ...complete, photoPermission: "yes" }).photo_permission).toBe(true);
+  });
+  it("round-trips unanswered questions as unanswered", () => {
+    const row = camperDetailsToRow(camperDetailsFromForm(new FormData()));
+    expect(row).toMatchObject({ guardian_name: null, emergency_phone: null, photo_permission: null, requires_medication: null });
+    expect(camperDetailsFromRow({ participant_id: "x", ...row })).toEqual(EMPTY_CAMPER_DETAILS);
   });
   it("drops medication details when none is needed", () => {
     const row = camperDetailsToRow({ ...complete, requiresMedication: "no", medicationName: "Old" });

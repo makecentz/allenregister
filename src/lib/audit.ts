@@ -31,6 +31,7 @@ export const AUDIT_AREAS: Record<string, string> = {
   promo_codes: "Promo codes",
   scholarships: "Scholarships",
   payment_plans: "Payment plans",
+  participants: "Household members",
   camper_profiles: "Camper forms",
   camper_documents: "Camper documents",
   camp_seasons: "Camp years",
