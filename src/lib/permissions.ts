@@ -46,7 +46,7 @@ export const PERMISSION_GROUPS = [
   {
     title: "People",
     permissions: [
-      { key: "customers", label: "Customers", help: "See households, participants and what they bought." },
+      { key: "customers", label: "Customers", help: "See households, participants and what they bought, flag accounts to call the office, and keep notes." },
       { key: "memberships", label: "Memberships", help: "See members and membership levels." },
     ],
   },

@@ -4,6 +4,8 @@ import { formatDateRange } from "@/lib/camp";
 import { ageGroupLabel } from "@/lib/camp-roster";
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/staff-access";
+import type { CustomerAccount } from "@/lib/account-hold";
+import { AccountFlagPanel } from "./account-flag-panel";
 
 export const instant = false;
 
@@ -51,16 +53,29 @@ const yesNo = (value: boolean | null) => (value === null ? "—" : value ? "Yes"
 
 // A parent (household account): contact details, their campers with the
 // details from the camp form, and everything they've registered for.
-export default async function CustomerProfilePage({ params }: { params: Promise<{ accountId: string }> }) {
+export default async function CustomerProfilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ accountId: string }>;
+  searchParams: Promise<{ message?: string; error?: string }>;
+}) {
   const { accountId } = await params;
+  const { message, error } = await searchParams;
+  if (!/^[0-9a-f-]{36}$/i.test(accountId)) notFound();
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   if (!user) redirect(`/login?next=/admin/customers/${accountId}`);
   await requirePagePermission(supabase, user.sub, "customers");
 
-  const { data: profile } = await supabase.from("profiles").select("id,full_name,created_at").eq("id", accountId).maybeSingle();
-  if (!profile) notFound();
+  const [{ data: profile }, { data: accountRows, error: accountError }] = await Promise.all([
+    supabase.from("profiles").select("id,full_name,created_at").eq("id", accountId).maybeSingle(),
+    supabase.rpc("find_customer_accounts", { p_account_id: accountId }),
+  ]);
+  const account = ((accountRows ?? []) as CustomerAccount[])[0];
+  // Someone who signed up but never opened their account page has no profile yet.
+  if (!profile && !account) notFound();
   const [{ data: participants }, { data: camperProfiles }, { data: registrations }, { data: demo }] = await Promise.all([
     supabase.from("participants").select("id,first_name,last_name,birth_date").eq("account_id", accountId).order("first_name"),
     supabase.from("camper_profiles").select("*").eq("account_id", accountId).order("updated_at", { ascending: false }),
@@ -74,6 +89,7 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
   const kids = (participants ?? []) as Participant[];
   const camperById = new Map(((camperProfiles ?? []) as CamperProfile[]).map((entry) => [entry.participant_id, entry]));
   const latest = ((camperProfiles ?? []) as CamperProfile[])[0];
+  const contactEmail = latest?.guardian_email || account?.email;
   const regs = (registrations ?? []) as unknown as Registration[];
   const paid = regs.filter((entry) => entry.status === "confirmed").reduce((sum, entry) => sum + entry.price_cents, 0);
 
@@ -82,7 +98,7 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
       <header className="admin-header">
         <div>
           <p className="eyebrow">Parent profile{demo ? " · Demo" : ""}</p>
-          <h1>{profile.full_name || "Allens Lane customer"}</h1>
+          <h1>{profile?.full_name || account?.full_name || "Allens Lane customer"}</h1>
         </div>
         <div>
           <Link className="admin-home" href="/admin/customers">
@@ -94,11 +110,19 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
         </div>
       </header>
 
+      {message ? <p className="success-message">{message}</p> : null}
+      {error ? <p className="form-error">{error}</p> : null}
+      {accountError ? (
+        <p className="form-error">The account flag and notes could not load: {accountError.message}</p>
+      ) : account ? (
+        <AccountFlagPanel account={account} supabase={supabase} />
+      ) : null}
+
       <section className="report-grid">
         <article>
           <span>Email</span>
           <strong className="customer-profile-contact">
-            {latest?.guardian_email ? <a href={`mailto:${latest.guardian_email}`}>{latest.guardian_email}</a> : "—"}
+            {contactEmail ? <a href={`mailto:${contactEmail}`}>{contactEmail}</a> : "—"}
           </strong>
         </article>
         <article>

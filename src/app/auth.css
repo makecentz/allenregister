@@ -344,3 +344,32 @@ input {
     justify-self: start;
   }
 }
+.call-office > img {
+  height: auto;
+  width: clamp(150px, 40vw, 230px);
+}
+.call-office .auth-card {
+  max-width: 640px;
+}
+.call-office .auth-card h1 {
+  font-size: clamp(2.4rem, 6vw, 4rem);
+  line-height: 1;
+}
+.call-office .auth-card > p {
+  font-size: 1.35rem;
+  margin: 1.25rem 0 0.25rem;
+}
+.call-office-phone {
+  color: var(--purple);
+  display: inline-block;
+  font-size: clamp(2rem, 8vw, 3.2rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.call-office .sign-out-form {
+  margin-top: 2rem;
+}
+.call-office .sign-out-button {
+  justify-self: start;
+}

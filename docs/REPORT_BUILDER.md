@@ -15,6 +15,6 @@ Run `supabase/migrations/20261217090000_custom_report_builder.sql` in Supabase. 
 ## Safety
 
 - The page never sends SQL. It sends a JSON description, and `run_custom_report()` checks every table and column against the database catalog before building a read-only `SELECT`. Values are always quoted, and each report stops after 20 seconds.
-- Scholarships need the Scholarships permission, the audit log needs Audit log, mailer settings need Mailer settings, and staff access tables are super user only.
+- Scholarships need the Scholarships permission, the audit log needs Audit log, mailer settings need Mailer settings, account flags and notes need Customers, and staff access tables are super user only.
 - Columns that look like secrets (`token`, `hash`, `password`, `secret`, `api_key`) are hidden.
 - Account emails come from the `report_accounts` view, which cannot be read through the API.
