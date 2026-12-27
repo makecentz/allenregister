@@ -30,3 +30,36 @@ export async function unflagAccount(formData: FormData) {
 export async function addAccountNote(formData: FormData) {
   await run(formData, "add_account_note", "Note added.");
 }
+
+const DETAIL_FIELDS = [
+  "salutation",
+  "gender",
+  "birth_date",
+  "phone",
+  "other_phone",
+  "other_email",
+  "street",
+  "city",
+  "state",
+  "zip",
+  "emergency_contact",
+  "other_adults",
+  "company",
+  "job_title",
+  "customer_since",
+] as const;
+
+export async function saveCustomerDetails(formData: FormData) {
+  const accountId = String(formData.get("accountId") ?? "");
+  const page = `/admin/customers/${encodeURIComponent(accountId)}`;
+  const { supabase } = await requireStaffPermission("customers", page);
+  const values = Object.fromEntries(
+    DETAIL_FIELDS.map((field) => [field, String(formData.get(field) ?? "").trim() || null]),
+  );
+  const { error } = await supabase
+    .from("customer_details")
+    .upsert({ id: accountId, ...values, do_not_contact: formData.get("do_not_contact") === "yes" });
+  if (error) redirect(`${page}?error=${encodeURIComponent(error.message)}`);
+  revalidatePath(page);
+  redirect(`${page}?message=${encodeURIComponent("Customer details saved.")}`);
+}

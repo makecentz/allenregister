@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/staff-access";
 import type { CustomerAccount } from "@/lib/account-hold";
+import { loadCustomerTotals } from "@/lib/customer-totals";
+import { CustomerTotalsPanel } from "@/app/admin/customer-totals-panel";
 
 export const instant = false;
 
@@ -89,6 +91,7 @@ export default async function AdminCustomersPage({
     { data: flaggedRows, error: flaggedError },
     { data: matchRows, error: searchError },
     { data: listedRows, error: listError },
+    { totals, error: totalsError },
   ] = await Promise.all([
     supabase.rpc("find_customer_accounts", { p_search: "" }),
     search
@@ -99,6 +102,7 @@ export default async function AdminCustomersPage({
       p_limit: PAGE_SIZE,
       p_offset: (page - 1) * PAGE_SIZE,
     }),
+    loadCustomerTotals(supabase),
   ]);
   const listed = (listedRows ?? []) as ListedAccount[];
   const listedTotal = Number(listed[0]?.total ?? 0);
@@ -178,10 +182,11 @@ export default async function AdminCustomersPage({
         </div>
       </header>
       <p className="admin-page-intro">
-        A staff-only directory of customers with activity across registrations,
-        ticketing, shop, and memberships. Customer passwords and authentication
+        Every customer account, including everyone from the old system. Customer passwords and authentication
         data are never displayed.
       </p>
+      {totals ? <CustomerTotalsPanel totals={totals} /> : null}
+      {totalsError ? <p className="form-error">Customer totals could not load: {totalsError.message}</p> : null}
       {flaggedError || searchError ? (
         <p className="form-error">Account search and flags could not load: {(flaggedError ?? searchError)?.message}</p>
       ) : null}
@@ -210,10 +215,56 @@ export default async function AdminCustomersPage({
           <AccountList accounts={flagged} />
         </>
       ) : null}
-      <h2 className="admin-section-title">Customers with activity</h2>
+      <h2 className="admin-section-title" id="all-accounts">
+        All accounts
+      </h2>
+      <p className="admin-page-intro">
+        {childrenOnly ? (
+          <>
+            Showing accounts with children. <Link href={listHref(false, 1)}>Show every account</Link>
+          </>
+        ) : (
+          <>
+            Showing every account. <Link href={listHref(true, 1)}>Show only accounts with children</Link>
+          </>
+        )}
+      </p>
+      {listError ? <p className="form-error">The account list could not load: {listError.message}</p> : null}
+      {listed.length ? (
+        <>
+          <div className="admin-table account-search-table">
+            <div className="admin-table-head">
+              <span>Name</span>
+              <span>Email</span>
+              <span>Children</span>
+              <span>Source</span>
+            </div>
+            {listed.map((account) => (
+              <div className="admin-table-row" key={account.account_id}>
+                <strong>
+                  <Link href={`/admin/customers/${account.account_id}`}>{account.full_name || "Allens Lane customer"}</Link>
+                </strong>
+                <span>{account.email ?? "—"}</span>
+                <span>{account.children || "—"}</span>
+                <span>{account.imported ? "Old system" : "Signed up here"}</span>
+              </div>
+            ))}
+          </div>
+          <p className="admin-page-intro">
+            {page > 1 ? <Link href={listHref(childrenOnly, page - 1)}>← Previous</Link> : null} Page {page} of {lastPage} (
+            {listedTotal.toLocaleString("en-US")} accounts){" "}
+            {page < lastPage ? <Link href={listHref(childrenOnly, page + 1)}>Next →</Link> : null}
+          </p>
+        </>
+      ) : listError ? null : (
+        <p className="admin-empty">
+          No accounts on this page. <Link href={listHref(childrenOnly, 1)}>Back to the first page</Link>
+        </p>
+      )}
+      <h2 className="admin-section-title">Customers with activity here</h2>
       <section className="report-grid">
         <article>
-          <span>Customers</span>
+          <span>Active customers</span>
           <strong>{customers.length}</strong>
         </article>
         <article>
@@ -273,52 +324,6 @@ export default async function AdminCustomersPage({
           </p>
         )}
       </section>
-      <h2 className="admin-section-title" id="all-accounts">
-        All accounts
-      </h2>
-      <p className="admin-page-intro">
-        {childrenOnly ? (
-          <>
-            Showing accounts with children. <Link href={listHref(false, 1)}>Show every account</Link>
-          </>
-        ) : (
-          <>
-            Showing every account. <Link href={listHref(true, 1)}>Show only accounts with children</Link>
-          </>
-        )}
-      </p>
-      {listError ? <p className="form-error">The account list could not load: {listError.message}</p> : null}
-      {listed.length ? (
-        <>
-          <div className="admin-table account-search-table">
-            <div className="admin-table-head">
-              <span>Name</span>
-              <span>Email</span>
-              <span>Children</span>
-              <span>Source</span>
-            </div>
-            {listed.map((account) => (
-              <div className="admin-table-row" key={account.account_id}>
-                <strong>
-                  <Link href={`/admin/customers/${account.account_id}`}>{account.full_name || "Allens Lane customer"}</Link>
-                </strong>
-                <span>{account.email ?? "—"}</span>
-                <span>{account.children || "—"}</span>
-                <span>{account.imported ? "Old system" : "Signed up here"}</span>
-              </div>
-            ))}
-          </div>
-          <p className="admin-page-intro">
-            {page > 1 ? <Link href={listHref(childrenOnly, page - 1)}>← Previous</Link> : null} Page {page} of {lastPage} (
-            {listedTotal.toLocaleString("en-US")} accounts){" "}
-            {page < lastPage ? <Link href={listHref(childrenOnly, page + 1)}>Next →</Link> : null}
-          </p>
-        </>
-      ) : listError ? null : (
-        <p className="admin-empty">
-          No accounts on this page. <Link href={listHref(childrenOnly, 1)}>Back to the first page</Link>
-        </p>
-      )}
     </main>
   );
 }

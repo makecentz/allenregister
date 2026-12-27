@@ -6,10 +6,11 @@ import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/staff-access";
 import type { CustomerAccount } from "@/lib/account-hold";
 import { AccountFlagPanel } from "./account-flag-panel";
+import { CustomerDetailsPanel, DETAIL_COLUMNS, type CustomerDetails } from "./customer-details-panel";
 
 export const instant = false;
 
-type Participant = { id: string; first_name: string; last_name: string; birth_date: string | null };
+type Participant = { id: string; first_name: string; last_name: string; birth_date: string | null; gender: string | null; is_account_holder: boolean };
 type CamperProfile = {
   participant_id: string;
   age_group: string | null;
@@ -49,14 +50,17 @@ type Registration = {
 };
 
 type ImportedAccount = {
-  phone: string | null;
-  street: string | null;
-  city: string | null;
-  state: string | null;
-  zip: string | null;
-  emergency_contact: string | null;
-  other_adults: string | null;
   credit_hold: boolean;
+  first_enrolled_on: string | null;
+  last_enrolled_on: string | null;
+  tuition_cents: number | null;
+  donation_count: number | null;
+  donation_cents: number | null;
+  last_donation_on: string | null;
+  last_donation_cents: number | null;
+  balance_cents: number | null;
+  membership_level: string | null;
+  membership_expires_on: string | null;
 };
 type OldProgram = {
   old_registration_id: number;
@@ -69,6 +73,10 @@ type OldProgram = {
 };
 
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+const day = (value: string | null) =>
+  value
+    ? new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`))
+    : "—";
 const yesNo = (value: boolean | null) => (value === null ? "—" : value ? "Yes" : "No");
 
 // A parent (household account): contact details, their campers with the
@@ -101,9 +109,10 @@ export default async function CustomerProfilePage({
     { data: camperProfiles },
     { data: registrations },
     { data: importedRow },
+    { data: detailsRow, error: detailsError },
     { data: oldProgramRows },
   ] = await Promise.all([
-    supabase.from("participants").select("id,first_name,last_name,birth_date").eq("account_id", accountId).order("first_name"),
+    supabase.from("participants").select("id,first_name,last_name,birth_date,gender,is_account_holder").eq("account_id", accountId).order("first_name"),
     supabase.from("camper_profiles").select("*").eq("account_id", accountId).order("updated_at", { ascending: false }),
     supabase
       .from("registrations")
@@ -112,9 +121,12 @@ export default async function CustomerProfilePage({
       .order("created_at", { ascending: false }),
     supabase
       .from("imported_accounts")
-      .select("phone,street,city,state,zip,emergency_contact,other_adults,credit_hold")
+      .select(
+        "credit_hold,first_enrolled_on,last_enrolled_on,tuition_cents,donation_count,donation_cents,last_donation_on,last_donation_cents,balance_cents,membership_level,membership_expires_on",
+      )
       .eq("account_id", accountId)
       .maybeSingle(),
+    supabase.from("customer_details").select(DETAIL_COLUMNS).eq("id", accountId).maybeSingle(),
     supabase
       .from("imported_program_history")
       .select("old_registration_id,person_name,kind,title,session_name,starts_on,ends_on")
@@ -126,7 +138,8 @@ export default async function CustomerProfilePage({
   const latest = ((camperProfiles ?? []) as CamperProfile[])[0];
   const imported = importedRow as ImportedAccount | null;
   const oldPrograms = (oldProgramRows ?? []) as OldProgram[];
-  const contactPhone = latest?.guardian_phone || account?.phone;
+  const details = detailsRow as CustomerDetails | null;
+  const contactPhone = account?.phone || latest?.guardian_phone;
   const contactEmail = latest?.guardian_email || account?.email;
   const regs = (registrations ?? []) as unknown as Registration[];
   const paid = regs.filter((entry) => entry.status === "confirmed").reduce((sum, entry) => sum + entry.price_cents, 0);
@@ -150,10 +163,10 @@ export default async function CustomerProfilePage({
 
       {message ? <p className="success-message">{message}</p> : null}
       {error ? <p className="form-error">{error}</p> : null}
-      {accountError ? (
-        <p className="form-error">The account flag and notes could not load: {accountError.message}</p>
-      ) : account ? (
-        <AccountFlagPanel account={account} supabase={supabase} />
+      {account?.flagged_at ? (
+        <p className="form-error">
+          This account is flagged to call the office. <a href="#account-flag">See the flag and notes</a>
+        </p>
       ) : null}
 
       <section className="report-grid">
@@ -179,6 +192,13 @@ export default async function CustomerProfilePage({
         </article>
       </section>
 
+      <h2 className="admin-section-title">Customer details</h2>
+      {detailsError ? (
+        <p className="form-error">Customer details could not load: {detailsError.message}</p>
+      ) : (
+        <CustomerDetailsPanel accountId={accountId} details={details} />
+      )}
+
       <h2 className="admin-section-title">Campers</h2>
       {kids.length ? (
         kids.map((kid) => {
@@ -194,7 +214,7 @@ export default async function CustomerProfilePage({
             ? [
                 ["Age group", ageGroupLabel(camper.age_group)],
                 ["Birth date", kid.birth_date ?? "—"],
-                ["Gender", camper.gender ?? "—"],
+                ["Gender", camper.gender ?? kid.gender ?? "—"],
                 ["Grade completed", camper.grade_completed ?? "—"],
                 ["Completed a school year", yesNo(camper.completed_school_year)],
                 ["Potty trained", yesNo(camper.potty_trained)],
@@ -208,7 +228,10 @@ export default async function CustomerProfilePage({
                 ["Behavioral notes", camper.behavioral_notes ?? "—"],
                 ["Photo permission", camper.photo_permission ? "Allow" : "Do not allow"],
               ]
-            : [["Birth date", kid.birth_date ?? "—"]];
+            : [
+                ["Birth date", kid.birth_date ?? "—"],
+                ["Gender", kid.gender ?? "—"],
+              ];
           const kidRegs = regs.filter((entry) => entry.participant_id === kid.id);
           return (
             <article className="customer-camper" key={kid.id}>
@@ -261,14 +284,27 @@ export default async function CustomerProfilePage({
               {(
                 [
                   [
-                    "Address",
-                    [imported.street, imported.city, [imported.state, imported.zip].filter(Boolean).join(" ")]
-                      .filter(Boolean)
-                      .join(", "),
+                    "Membership",
+                    imported.membership_level
+                      ? `${imported.membership_level}, ${
+                          (imported.membership_expires_on ?? "") >= new Date().toISOString().slice(0, 10) ? "expires" : "expired"
+                        } ${day(imported.membership_expires_on)}`
+                      : null,
                   ],
-                  ["Phone", imported.phone],
-                  ["Emergency contact", imported.emergency_contact],
-                  ["Other adults", imported.other_adults],
+                  ["First enrolled", day(imported.first_enrolled_on)],
+                  ["Last enrolled", day(imported.last_enrolled_on)],
+                  ["Tuition paid", imported.tuition_cents === null ? null : money(imported.tuition_cents)],
+                  [
+                    "Donations",
+                    imported.donation_cents === null ? null : `${money(imported.donation_cents)} across ${imported.donation_count}`,
+                  ],
+                  [
+                    "Last donation",
+                    imported.last_donation_cents === null
+                      ? null
+                      : `${money(imported.last_donation_cents)} on ${day(imported.last_donation_on)}`,
+                  ],
+                  ["Account balance", imported.balance_cents === null ? null : money(imported.balance_cents)],
                   ["Credit hold", imported.credit_hold ? "Yes, in the old system" : "No"],
                 ] as [string, string | null][]
               ).map(([label, value]) => (
@@ -301,6 +337,14 @@ export default async function CustomerProfilePage({
           </article>
         </>
       ) : null}
+
+      <div id="account-flag">
+        {accountError ? (
+          <p className="form-error">The account flag and notes could not load: {accountError.message}</p>
+        ) : account ? (
+          <AccountFlagPanel account={account} supabase={supabase} />
+        ) : null}
+      </div>
     </main>
   );
 }

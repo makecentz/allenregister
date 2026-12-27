@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { can, type Permission } from "@/lib/permissions";
 import { loadStaffAccess } from "@/lib/staff-access";
+import { loadCustomerTotals } from "@/lib/customer-totals";
+import { CustomerTotalsPanel } from "@/app/admin/customer-totals-panel";
 import { createClient } from "@/lib/supabase/server";
 import { taskDates, TASK_STATUSES } from "@/lib/staff-tasks";
 
@@ -104,13 +106,19 @@ export default async function AdminPage({
   const staffAssignments = `responsible.eq.${user.sub},accountable.eq.${user.sub}`;
   const reminderCount = () => supabase.from("staff_tasks").select("id", { count: "exact", head: true })
     .neq("status", "done").or(staffAssignments);
-  const [{ count: overdueTasks }, { count: upcomingTasks }, dailyTasks] = await Promise.all([
+  const [{ count: overdueTasks }, { count: upcomingTasks }, dailyTasks, customers] = await Promise.all([
     reminderCount().lt("due_on", taskToday),
     reminderCount().gte("due_on", taskToday).lte("due_on", weekAhead),
     supabase.from("staff_tasks").select("id,title,status,due_on")
       .neq("status", "done").or(staffAssignments).lte("due_on", taskToday)
       .order("due_on").order("title").order("id").limit(5),
+    can(access, "customers") || can(access, "reports") ? loadCustomerTotals(supabase) : null,
   ]);
+  const customerTotals = customers?.totals ? (
+    <CustomerTotalsPanel totals={customers.totals} />
+  ) : customers ? (
+    <p className="form-error">Customer totals could not load{customers.error ? `: ${customers.error.message}` : "."}</p>
+  ) : null;
   const tasksAtAGlance = (
     <section className="dashboard-daily-tasks" aria-labelledby="dashboard-daily-tasks-title">
       <div className="dashboard-daily-tasks-heading">
@@ -198,6 +206,7 @@ export default async function AdminPage({
             : "Your admin account does not have any permissions yet. Ask the super user to choose what you can do."}
         </p>
         {notices}
+        {customerTotals}
         {tasksAtAGlance}
         {linkSection}
       </main>
@@ -264,12 +273,6 @@ export default async function AdminPage({
   const orderRows = (ticketOrders ?? []) as TicketOrderMetric[];
   const commerceRows = (commerceOrders ?? []) as CommerceOrderMetric[];
   const donationRows = (donations ?? []) as DonationMetric[];
-  const customerIds = new Set([
-    ...registrationRows.map((registration) => registration.account_id),
-    ...orderRows.map((order) => order.account_id),
-    ...commerceRows.map((order) => order.account_id),
-    ...donationRows.map((donation) => donation.account_id),
-  ]);
   const confirmedRegistrations = registrationRows.filter(
     (registration) => registration.status === "confirmed",
   ).length;
@@ -350,6 +353,7 @@ export default async function AdminPage({
         A live operational overview of programs, customers, ticketing, and
         revenue.
       </p>
+      {customerTotals}
       <section className="dashboard-metrics">
         <article>
           <span>Published offerings</span>
@@ -362,9 +366,9 @@ export default async function AdminPage({
           <small>{classRegistrations} class registrations</small>
         </article>
         <article>
-          <span>Customers</span>
-          <strong>{customerIds.size}</strong>
-          <small>Accounts with registrations, tickets, or purchases</small>
+          <span>Registrations</span>
+          <strong>{confirmedRegistrations}</strong>
+          <small>Confirmed classes and camp weeks booked here</small>
         </article>
         <article>
           <span>Portal revenue</span>
