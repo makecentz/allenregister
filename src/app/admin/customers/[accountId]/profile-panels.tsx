@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronRight, FileCheck2, FileClock } from "lucide-react";
-import { Initials, PortalDialog } from "../../portal-ui";
+import { Initials, PortalDialog } from "@/components/portal/portal-ui";
 
 const tabs = [
   "Overview",

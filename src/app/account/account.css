@@ -1,0 +1,635 @@
+/* Use native fragments for account links, including before React is ready. */
+.my-views:not([data-ready]) > .my-view:not(:target):not(#dashboard),
+.my-views:not([data-ready]):has(> .my-view:target) > #dashboard:not(:target),
+.my-view[hidden] {
+  display: none;
+}
+@media screen {
+  .my-account {
+    width: 100%;
+    max-width: 1450px;
+    margin: 0 auto;
+    padding: 25px var(--space) 46px;
+    overflow-wrap: anywhere;
+    outline: none;
+  }
+  .my-view {
+    animation: ab-enter 0.35s var(--ease);
+  }
+  .my-heading,
+  .my-heading > div,
+  .my-options,
+  .my-footer div,
+  .my-resend,
+  .my-row,
+  .my-empty,
+  .my-reminders a,
+  .my-membership small,
+  .my-credit {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .my-heading,
+  .my-resend {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-bottom: 21px;
+    min-height: 45px;
+  }
+  .my-heading > div,
+  .my-options,
+  .my-footer div,
+  .my-credit {
+    flex-wrap: wrap;
+  }
+  .my-heading h1 {
+    margin: 0;
+    font-size: clamp(27px, 3cqw, 35px);
+    font-weight: 740;
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+  }
+  .my-account .my-back {
+    margin-bottom: 12px;
+  }
+  .my-account .my-back:hover svg {
+    transform: translateX(-2px);
+  }
+  .my-account .ab-metrics article {
+    transition:
+      transform 0.26s var(--ease),
+      box-shadow 0.26s;
+  }
+  .my-account .ab-metrics article:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 18px #4a336012;
+  }
+  .my-account .ab-metrics article:active {
+    transform: scale(0.985);
+  }
+  .my-account .ab-metrics a:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: 21px;
+  }
+  .my-account .ab-metrics a:focus-visible {
+    outline: 0;
+  }
+  .my-account .ab-metrics a:focus-visible:after {
+    outline: 3px solid var(--purple);
+    outline-offset: 3px;
+  }
+  .my-account .ab-metrics article:last-child strong {
+    font-size: clamp(23px, 2.6cqw, 34px);
+    max-width: 72%;
+  }
+  .my-account .ab-metrics article:last-child:has(strong[data-long]) svg {
+    display: none;
+  }
+  .my-account .ab-metrics article:last-child strong[data-long] {
+    max-width: 100%;
+    font-size: clamp(19px, 2.2cqw, 29px);
+  }
+  .my-account .ab-stack > :nth-child(2) {
+    animation-delay: 0.08s;
+    animation-fill-mode: backwards;
+  }
+  .my-account .ab-stack > :nth-child(3) {
+    animation-delay: 0.14s;
+    animation-fill-mode: backwards;
+  }
+  .my-account .ab-heading {
+    gap: 8px;
+  }
+  .my-account .ab-heading a {
+    white-space: nowrap;
+  }
+  .my-row {
+    min-height: 76px;
+    padding: 13px 0;
+    font-size: 14px;
+    line-height: 1.42;
+  }
+  .my-row + .my-row,
+  .my-entry + .my-entry,
+  .my-person + .my-person,
+  .my-people:not(:empty) + .my-person,
+  .my-reminders a + a {
+    border-top: 1px solid var(--line);
+  }
+  .my-account a.my-row {
+    transition:
+      background 0.18s,
+      box-shadow 0.18s;
+  }
+  .my-account a.my-row:hover {
+    background: #f7f3fd;
+    box-shadow: 0 0 0 5px #f7f3fd;
+    border-radius: 10px;
+  }
+  .my-row > svg,
+  .my-reminders a svg:last-child {
+    color: #8a8292;
+  }
+  .my-label {
+    flex: 1;
+    min-width: 0;
+  }
+  .my-label strong,
+  .my-label small {
+    display: block;
+  }
+  .my-label small {
+    font-size: 13px;
+    color: var(--dim);
+    margin-top: 3px;
+  }
+  .my-account .ab-status[data-state="active"] {
+    color: #176445;
+    background: #e2f6ea;
+  }
+  .my-ticket-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: #ffe9e9;
+    color: #b53a4c;
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .my-ticket-icon svg {
+    transform: rotate(-15deg);
+  }
+  .my-reminders a {
+    font-size: 14px;
+    font-weight: 620;
+    padding: 10px 0;
+  }
+  .my-reminders a svg:first-child {
+    color: #ad611b;
+  }
+  .my-reminders a svg:last-child {
+    margin-left: auto;
+  }
+  .my-reminders a:hover,
+  .my-footer a:hover {
+    color: var(--purple);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .my-empty {
+    padding: 22px 0 13px;
+    color: var(--dim);
+    font-size: 14px;
+    flex-wrap: wrap;
+  }
+  .my-empty span {
+    flex: 1 1 190px;
+  }
+  .my-empty svg {
+    color: var(--purple);
+  }
+  .my-new {
+    min-height: 212px;
+    display: grid;
+    justify-items: start;
+    align-content: center;
+    gap: 10px;
+    background:
+      linear-gradient(90deg, #24152cde, #24152c85 68%, #24152c44),
+      url("/class-carousel/ceramic-open-studio.webp") center/cover;
+    color: white;
+    padding: clamp(18px, 2.2cqw, 28px);
+    border-radius: 15px;
+  }
+  .my-account .my-new h3 {
+    font-size: clamp(21px, 2.1cqw, 26px);
+    font-weight: 720;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+  }
+  .my-new p {
+    max-width: 34ch;
+    line-height: 1.5;
+  }
+  .my-new > div {
+    display: flex;
+    gap: 9px;
+    flex-wrap: wrap;
+    margin-top: 7px;
+  }
+  .my-account .my-new .button {
+    border: none;
+    min-height: 37px;
+    padding: 8px 13px;
+  }
+  .my-membership {
+    display: grid;
+    overflow: hidden;
+    position: relative;
+    isolation: isolate;
+    align-content: center;
+    background: var(--purple);
+    color: white;
+    border-radius: 16px;
+    padding: 19px;
+    min-height: 144px;
+  }
+  .my-membership .print {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: min(100%, 350px);
+    height: 100%;
+    z-index: -1;
+    transition: transform 0.42s var(--ease);
+  }
+  .my-membership:hover .print {
+    transform: scale(1.06) rotate(-3deg);
+  }
+  .my-membership small {
+    font-size: 11.5px;
+    font-weight: 730;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    gap: 7px;
+  }
+  .my-membership small svg {
+    color: #ffe472;
+  }
+  .my-membership strong {
+    margin: 12px 0 5px;
+    font-size: 20px;
+    line-height: 1.22;
+    letter-spacing: -0.025em;
+    max-width: 62%;
+  }
+  .my-membership span {
+    font-size: 13px;
+    color: #f6f0ff;
+    font-weight: 550;
+    max-width: 65%;
+  }
+  .my-account .ab-schedule .ab-heading button {
+    border-radius: 9px;
+    padding: 7px;
+  }
+  .my-account .ab-schedule .ab-heading button:hover {
+    background: #f6f2fa;
+  }
+  .my-account .ab-days button {
+    position: relative;
+  }
+  .my-account .ab-days [data-scheduled]:after {
+    content: "";
+    position: absolute;
+    bottom: 4px;
+    background: var(--purple);
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+  }
+  .my-account .ab-days [aria-pressed="true"]:after {
+    background: white;
+  }
+  .my-footer {
+    display: grid;
+    gap: 13px;
+    border-top: 1px solid var(--line);
+    margin-top: 32px;
+    padding: 20px 0 0;
+    font-size: 13px;
+    color: var(--dim);
+  }
+  .my-footer div {
+    gap: 9px 18px;
+  }
+  .my-footer a {
+    font-weight: 620;
+  }
+  .my-footer div:first-child {
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .my-footer span {
+    margin-right: auto;
+  }
+  .my-account :is(.form-error, .success-message) {
+    padding: 13px 16px;
+    margin: 0 0 18px;
+    border: 0;
+    border-radius: 13px;
+    font-size: 14px;
+    font-weight: 570;
+  }
+  .my-account .form-error {
+    color: #991e32;
+    background: #ffe6e7;
+  }
+  .my-account .success-message {
+    color: #18543f;
+    background: #e3f4e9;
+  }
+  .my-detail {
+    max-width: 980px;
+  }
+  #household .my-detail {
+    max-width: none;
+  }
+  .my-detail .ab-panel > p:not(:first-child),
+  .my-detail .ab-panel > .my-list:not(:first-child) {
+    margin-top: 18px;
+  }
+  .my-entry {
+    padding: 18px 0;
+    line-height: 1.6;
+  }
+  .my-entry:first-child {
+    padding-top: 0;
+  }
+  .my-entry:last-child {
+    padding-bottom: 0;
+  }
+  .my-entry > .my-row {
+    padding: 4px 0;
+    min-height: 52px;
+  }
+  .my-entry form,
+  .my-entry p,
+  .my-entry .form-error,
+  .my-options {
+    margin: 12px 0 0;
+  }
+  .my-entry form:not(.my-tuition) {
+    display: inline-flex;
+    flex-wrap: wrap;
+  }
+  .my-options form {
+    margin: 0;
+  }
+  .my-entry code {
+    display: inline-block;
+    padding: 6px 10px;
+    background: #f7f3fd;
+    border-radius: 8px;
+    margin-top: 6px;
+  }
+  .my-caption {
+    color: var(--dim);
+    font-size: 14px;
+    display: inline-block;
+    margin-top: 3px;
+  }
+  .my-account .plan-progress {
+    height: 8px;
+    max-width: 460px;
+    background: #f0eaf5;
+    margin: 12px 0;
+  }
+  .my-account .plan-progress i {
+    background: var(--purple);
+    transform-origin: left;
+    animation: my-progress 0.6s var(--ease);
+  }
+  @keyframes my-progress {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  .my-credit {
+    gap: 16px 40px;
+    margin-bottom: 10px;
+  }
+  .my-credit span {
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .my-credit strong {
+    display: block;
+    font-size: 26px;
+    letter-spacing: -0.03em;
+    color: var(--purple);
+  }
+  .my-family {
+    display: grid;
+    grid-template-columns: minmax(255px, 1fr) minmax(0, 2fr);
+    gap: var(--gap);
+    align-items: start;
+  }
+  .my-detail label,
+  .my-detail dt,
+  .my-person h3 {
+    font-size: 14px;
+    font-weight: 670;
+  }
+  .my-detail dt {
+    margin: 15px 0 3px;
+  }
+  .my-detail dd {
+    margin: 0 0 13px;
+    color: var(--dim);
+  }
+  .my-detail .profile-form {
+    margin: 14px 0 20px;
+  }
+  .my-detail .profile-form button {
+    justify-self: start;
+  }
+  .my-person,
+  .my-tuition {
+    display: grid;
+    gap: 14px;
+    align-items: end;
+  }
+  .my-person {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+    padding: 17px 0;
+  }
+  .my-family section > .my-person:last-child {
+    padding-bottom: 0;
+  }
+  .my-person h3 {
+    grid-column: 1/-1;
+    font-size: 17px;
+  }
+  .my-person button {
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+  .my-account .my-tuition {
+    padding: 18px;
+    border-radius: 15px;
+    background: #f9f7fb;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 16px;
+  }
+  .my-account .my-tuition > :not(.gift-code-field) {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .my-account .my-tuition button {
+    justify-self: start;
+  }
+  .my-detail .gift-code-field {
+    display: block;
+    margin: 0;
+  }
+  .my-detail .gift-code-field input {
+    display: block;
+    margin-top: 6px;
+  }
+  .my-detail label {
+    min-width: 0;
+    line-height: 1.45;
+  }
+  .my-detail input:not([type="checkbox"], [type="radio"], [type="hidden"]) {
+    min-width: 0;
+    width: 100%;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 450;
+    border-radius: 11px;
+    border: 1px solid #ddd8e5;
+    background: white;
+    color: var(--ink);
+  }
+  .my-detail .account-credit-field,
+  .my-detail .payment-option-field label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 550;
+  }
+  .my-detail .payment-option-field {
+    border-color: #ddd8e5;
+    border-radius: 12px;
+    gap: 10px;
+  }
+  .my-detail .payment-option-field small {
+    color: var(--dim);
+  }
+  .my-detail :is(input[type="checkbox"], input[type="radio"]) {
+    accent-color: var(--purple);
+    flex: none;
+    width: 17px;
+    height: 17px;
+    padding: 0;
+  }
+  .my-resend {
+    margin: 0 0 10px;
+    padding: 15px 17px;
+    border-radius: 14px;
+    background: #f5effc;
+    font-size: 14px;
+  }
+}
+@container portal (max-width:860px) {
+  .my-family {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .my-account .ab-today {
+    display: none;
+  }
+  .my-account .my-detail input:not([type="checkbox"], [type="radio"]) {
+    font-size: 16px;
+  }
+}
+@container portal (max-width:630px) {
+  .my-account {
+    padding-top: 17px;
+  }
+  .my-heading {
+    margin-bottom: 16px;
+    min-height: 0;
+  }
+  .my-heading h1 {
+    font-size: 26px;
+  }
+  .my-account .my-heading .button {
+    min-height: 38px;
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+  .my-row {
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .my-row .my-label {
+    flex-basis: calc(100% - 58px);
+  }
+  .my-row .ab-avatar,
+  .my-ticket-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .my-row .ab-status,
+  .my-row > .ab-link,
+  .my-row > .button {
+    margin-left: 46px;
+  }
+  .my-row .ab-status + svg {
+    margin-left: auto;
+  }
+  #membership .my-row .ab-status {
+    margin-left: 0;
+  }
+  .my-person,
+  .my-account .my-tuition {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .my-account .my-tuition {
+    padding: 14px;
+  }
+  .my-account .ab-metrics article:last-child strong {
+    font-size: clamp(19px, 5.3cqw, 27px);
+  }
+  .my-account .my-footer span {
+    width: 100%;
+  }
+}
+@container portal (max-width:430px) {
+  .my-account .ab-metrics article {
+    padding: 12px;
+  }
+  .my-account .ab-metrics article:last-child strong {
+    max-width: 100%;
+  }
+  .my-account .ab-metrics article:last-child:not(:has(strong[data-long])) svg {
+    width: 22%;
+    max-width: 32px;
+    top: 50%;
+  }
+  .my-account .ab-metrics article svg {
+    right: 7%;
+  }
+  .my-membership span {
+    font-size: 12px;
+  }
+}
+@container portal (max-width:360px) {
+  .my-account .ab-metrics article:last-child svg {
+    display: none;
+  }
+  .my-account .ab-metrics {
+    gap: 10px;
+  }
+  .my-account .ab-metrics article {
+    padding: 10px;
+  }
+  .my-account .ab-metrics h2 {
+    font-size: 13.5px;
+  }
+  .my-account .ab-metrics small {
+    font-size: 11px;
+  }
+  .my-account .ab-panel .ab-heading h2 {
+    font-size: 17px;
+  }
+}

@@ -10,10 +10,12 @@ import { portalData } from "./portal-data";
 import { staffTools } from "./navigation";
 import { CustomerTotalsPanel } from "./customer-totals-panel";
 import { updateStaffTaskStatus } from "./tasks/actions";
+import { CampOverview } from "./camp-overview";
+import { loadCampOverview } from "./camp-overview-data";
 import { SalesChart } from "./sales-chart";
 import { RegistrationOptions, Schedule } from "./schedule";
-import { Initials, StatNumber } from "./portal-ui";
-import { brushes, cards, enrolled } from "./overview-art";
+import { Initials, StatNumber } from "@/components/portal/portal-ui";
+import { brushes, cards, enrolled } from "@/components/portal/overview-art";
 
 export const instant = false;
 type NewRegistration = {
@@ -225,6 +227,7 @@ export default async function AdminPage({
     classCountResult,
     campCountResult,
     revenue,
+    campYears,
     { count: issuedTicketCount },
     { data: recentItems },
     recentPeople,
@@ -255,6 +258,7 @@ export default async function AdminPage({
       .select("id,catalog_items!inner(item_type)", { count: "exact", head: true })
       .eq("catalog_items.item_type", "camp"),
     loadRevenueReport(supabase).catch(() => null),
+    loadCampOverview(supabase, today).catch(() => null),
     supabase
       .from("tickets")
       .select("id", { count: "exact", head: true })
@@ -326,6 +330,7 @@ export default async function AdminPage({
           </article>
         ))}
       </section>
+      <CampOverview years={campYears} currentYear={Number(today.slice(0, 4))} canOpen={can(access, "catalog")} />
       {unavailable && (
         <p className="form-error">
           Some sales or registration records could not load. The totals below may be incomplete.

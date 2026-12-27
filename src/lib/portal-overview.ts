@@ -45,7 +45,7 @@ export function recentSales(today: string, sales: { created_at: string; cents: n
   });
 }
 
-type Program = {
+export type Program = {
   id: string;
   title: string;
   item_type: "class" | "camp" | "event";
@@ -65,12 +65,12 @@ export type ScheduledItem = {
   id: string;
   session?: string;
 };
-type Session = {
+export type Session = {
   id: string;
   starts_at: string;
   doors_open_at: string | null;
   location: string | null;
-  catalog_items: Program | null;
+  catalog_items: Pick<Program, "id" | "title" | "location"> & Partial<Program> | null;
 };
 
 // Events have session timestamps. Classes and camps use catalog dates.

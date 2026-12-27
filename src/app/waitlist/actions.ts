@@ -82,7 +82,7 @@ export async function joinWaitlist(formData: FormData) {
     html: `<p>A customer joined the waitlist for <strong>${escapeEmailHtml(item.title)}</strong>.</p><p>Account: ${escapeEmailHtml(user.email ?? "No email supplied")}</p><p>Participant: ${escapeEmailHtml(`${participant.id}`)}</p>`,
     text: `A customer joined the waitlist for ${item.title}. Account: ${user.email ?? "No email supplied"}.`,
   });
-  redirect("/account?message=You+have+been+added+to+the+waitlist.");
+  redirect("/account?message=You+have+been+added+to+the+waitlist.#waitlists");
 }
 
 export async function withdrawFromWaitlist(formData: FormData) {
@@ -94,6 +94,6 @@ export async function withdrawFromWaitlist(formData: FormData) {
     .from("waitlist_entries")
     .update({ status: "withdrawn" })
     .eq("id", entryId);
-  if (error) redirect(`/account?error=${encodeURIComponent(error.message)}`);
-  redirect("/account?message=You+have+been+removed+from+the+waitlist.");
+  if (error) redirect(`/account?error=${encodeURIComponent(error.message)}#waitlists`);
+  redirect("/account?message=You+have+been+removed+from+the+waitlist.#waitlists");
 }

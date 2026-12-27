@@ -152,64 +152,8 @@
     font-size: 14px;
     padding: 8px 4px;
   }
-  .ab-shell .button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 42px;
-    padding: 10px 16px;
-    border: 1px solid #ded9e3;
-    background: #fff;
-    color: #3e354a;
-    box-shadow: 0 1px 3px #46223907;
-    line-height: 1.35;
-    font-size: 14px;
-    font-weight: 680;
-    border-radius: 12px;
-    letter-spacing: -0.012em;
-    text-align: center;
-    white-space: normal;
-    max-width: 100%;
-    transition:
-      background 0.17s,
-      border-color 0.17s,
-      transform 0.17s,
-      box-shadow 0.17s;
-  }
-  .ab-shell .button:not(:disabled):hover {
-    background: #faf5ff;
-    color: var(--purple);
-    border-color: #bca2d8;
-    box-shadow: 0 3px 8px #4422520d;
-  }
-  .ab-shell .button:active {
-    transform: scale(0.98);
-  }
-  .ab-shell .button.button-primary {
-    background: var(--red);
-    border-color: var(--red);
-    color: white;
-    box-shadow: 0 2px 4px #ce29371a;
-  }
   .ab-shell .admin-header .button-primary {
     padding: 11px 18px;
-  }
-  .ab-shell .button.button-primary:not(:disabled):hover {
-    background: #c91828;
-    border-color: #c91828;
-    color: white;
-  }
-  .ab-shell .button.button-danger,
-  .ab-shell .button.staff-remove {
-    background: #ffeaec;
-    border-color: #f9c8ca;
-    color: #a41a27;
-  }
-  .ab-shell .button.button-danger:not(:disabled):hover {
-    background: #a41a27;
-    border-color: #a41a27;
-    color: white;
   }
   .ab-shell .admin-page :is(.success-message, .admin-message, .form-error) {
     border-radius: 13px;

@@ -4,10 +4,11 @@ import { staffTools } from "./navigation";
 import { portalData } from "./portal-data";
 import { PortalShell } from "./portal-shell";
 import "@fontsource-variable/dm-sans/standard.css";
-import "./portal.css";
+import "@/components/portal/portal.css";
 import "./workspace.css";
-import "./overview.css";
+import "@/components/portal/overview.css";
 import "./profile.css";
+import "./camp-overview.css";
 
 export const instant = false;
 
