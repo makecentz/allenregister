@@ -136,8 +136,6 @@ export default async function AdminCustomersPage({
         .in("id", accountIds)
         .order("created_at", { ascending: false })
     : { data: [] };
-  const { data: demoRows } = await supabase.from("demo_records").select("record_id").eq("table_name", "auth.users");
-  const demoIds = new Set((demoRows ?? []).map((row) => row.record_id));
   const customers = (profiles ?? []).map((profile) => {
     const customerRegistrations = registrationRows.filter(
       (row) => row.account_id === profile.id,
@@ -257,7 +255,6 @@ export default async function AdminCustomersPage({
                   {customer.full_name || "Allens Lane customer"}
                 </Link>
                 {flaggedIds.has(customer.id) ? <small className="flag-badge">Call the office</small> : null}
-                {demoIds.has(customer.id) ? <small className="demo-badge">Demo</small> : null}
               </strong>
               <span>{customer.confirmed}</span>
               <span>{customer.registrations}</span>

@@ -100,7 +100,6 @@ export default async function CustomerProfilePage({
     { data: participants },
     { data: camperProfiles },
     { data: registrations },
-    { data: demo },
     { data: importedRow },
     { data: oldProgramRows },
   ] = await Promise.all([
@@ -111,7 +110,6 @@ export default async function CustomerProfilePage({
       .select("id,participant_id,status,price_cents,aftercare,created_at,catalog_items(title,item_type,starts_on,ends_on)")
       .eq("account_id", accountId)
       .order("created_at", { ascending: false }),
-    supabase.from("demo_records").select("record_id").eq("record_id", accountId).maybeSingle(),
     supabase
       .from("imported_accounts")
       .select("phone,street,city,state,zip,emergency_contact,other_adults,credit_hold")
@@ -137,7 +135,7 @@ export default async function CustomerProfilePage({
     <main className="admin-page customer-profile">
       <header className="admin-header">
         <div>
-          <p className="eyebrow">Parent profile{demo ? " · Demo" : ""}</p>
+          <p className="eyebrow">Parent profile</p>
           <h1>{profile?.full_name || account?.full_name || "Allens Lane customer"}</h1>
         </div>
         <div>
