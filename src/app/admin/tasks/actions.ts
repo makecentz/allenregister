@@ -49,6 +49,7 @@ export async function saveStaffTask(formData: FormData) {
   if (error || !data) return fail("Could not save the task. Check the assignments and your access, then try again.");
   revalidatePath("/admin");
   revalidatePath("/admin/tasks");
+  if (field("source") === "dashboard") redirect("/admin?message=Task+completed.#daily-tasks");
   const next = status === "done" ? "done" : view === "done" ? "open" : view;
   redirect(taskHref(next, id ? query : "", data.id, { message: id ? "Task updated." : "Task created." }));
 }

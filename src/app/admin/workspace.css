@@ -1,0 +1,844 @@
+/* Shared admin content, independent of public catalog and paper layouts. */
+@media screen {
+  .ab-shell :where(main) h2 {
+    font-weight: 730;
+    font-size: clamp(20px, 2.2cqw, 26px);
+    line-height: 1.25;
+    letter-spacing: -0.032em;
+    margin: 0 0 12px;
+  }
+  .ab-shell :where(main) h3 {
+    font-size: 18px;
+    font-weight: 690;
+    letter-spacing: -0.02em;
+    line-height: 1.32;
+  }
+  .ab-shell :where(main) nav {
+    order: 0;
+  }
+  .ab-shell .admin-page,
+  .ab-shell .roster-print {
+    margin: 0 auto;
+    max-width: 1450px;
+    width: 100%;
+    padding: 25px var(--space) 54px;
+    animation: ab-enter 0.37s var(--ease);
+    overflow-wrap: anywhere;
+  }
+  .ab-shell .admin-page-wide {
+    max-width: 1720px;
+  }
+  .ab-shell .pos-page {
+    max-width: 1120px;
+  }
+  .ab-shell :is(.admin-header, .tasks-header, .roster-print-controls) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 16px;
+    border: 0;
+    padding: 0;
+    min-height: 45px;
+    margin: 0 0 21px;
+  }
+  .ab-shell :is(.admin-header, .tasks-header) h1,
+  .ab-shell .roster-print-controls h1 {
+    font-weight: 740;
+    font-size: clamp(27px, 3cqw, 35px);
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+    margin: 0;
+    color: var(--ink);
+  }
+  .ab-shell .admin-header > div:last-child {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
+  }
+  .ab-shell .admin-header > div:first-child:not(:last-child) {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .ab-shell .admin-header .eyebrow,
+  .ab-shell .report-heading .eyebrow {
+    margin: 0 0 5px;
+    color: var(--purple);
+    font:
+      690 11px/1.4 "DM Sans Variable",
+      sans-serif;
+    letter-spacing: 0.08em;
+  }
+  .ab-shell .admin-page-intro,
+  .ab-shell .tasks-header p {
+    color: var(--dim);
+    font-size: 15px;
+    line-height: 1.6;
+    margin: 0 0 18px;
+    max-width: 76ch;
+  }
+  .ab-shell .tasks-header p {
+    margin: 5px 0 0;
+  }
+  .ab-shell
+    :is(
+      .admin-section-title,
+      .report-heading h2,
+      .admin-review h2,
+      .dashboard-panel h2,
+      .admin-form h2,
+      .tasks-detail h2,
+      .tasks-create h2,
+      .account-flag h2,
+      .camper-week h2,
+      .pos-panel h2,
+      .admin-access h1
+    ) {
+    font-size: clamp(20px, 2.1cqw, 25px);
+    font-weight: 730;
+    letter-spacing: -0.034em;
+    line-height: 1.22;
+    margin: 0;
+  }
+  .ab-shell .admin-section-title {
+    margin: 30px 0 13px;
+  }
+  .ab-shell .report-heading {
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .ab-shell .report-section {
+    margin-top: 30px;
+  }
+  .ab-shell
+    .admin-page
+    :is(
+      .admin-home,
+      .report-heading a,
+      .tasks-back,
+      .admin-table-row a:not(.button),
+      .admin-page-intro a,
+      .admin-row-note a,
+      .audit-pages a
+    ) {
+    color: var(--purple);
+    font-weight: 650;
+    text-decoration: none;
+    letter-spacing: -0.01em;
+  }
+  .ab-shell
+    .admin-page
+    :is(
+      .admin-home,
+      .report-heading a,
+      .tasks-back,
+      .admin-table-row a,
+      .admin-page-intro a,
+      .admin-row-note a,
+      .audit-pages a
+    ):hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ab-shell .admin-header .admin-home {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 14px;
+    padding: 8px 4px;
+  }
+  .ab-shell .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 10px 16px;
+    border: 1px solid #ded9e3;
+    background: #fff;
+    color: #3e354a;
+    box-shadow: 0 1px 3px #46223907;
+    line-height: 1.35;
+    font-size: 14px;
+    font-weight: 680;
+    border-radius: 12px;
+    letter-spacing: -0.012em;
+    text-align: center;
+    white-space: normal;
+    max-width: 100%;
+    transition:
+      background 0.17s,
+      border-color 0.17s,
+      transform 0.17s,
+      box-shadow 0.17s;
+  }
+  .ab-shell .button:not(:disabled):hover {
+    background: #faf5ff;
+    color: var(--purple);
+    border-color: #bca2d8;
+    box-shadow: 0 3px 8px #4422520d;
+  }
+  .ab-shell .button:active {
+    transform: scale(0.98);
+  }
+  .ab-shell .button.button-primary {
+    background: var(--red);
+    border-color: var(--red);
+    color: white;
+    box-shadow: 0 2px 4px #ce29371a;
+  }
+  .ab-shell .admin-header .button-primary {
+    padding: 11px 18px;
+  }
+  .ab-shell .button.button-primary:not(:disabled):hover {
+    background: #c91828;
+    border-color: #c91828;
+    color: white;
+  }
+  .ab-shell .button.button-danger,
+  .ab-shell .button.staff-remove {
+    background: #ffeaec;
+    border-color: #f9c8ca;
+    color: #a41a27;
+  }
+  .ab-shell .button.button-danger:not(:disabled):hover {
+    background: #a41a27;
+    border-color: #a41a27;
+    color: white;
+  }
+  .ab-shell .admin-page :is(.success-message, .admin-message, .form-error) {
+    border-radius: 13px;
+    background: #e3f4e9;
+    color: #18543f;
+    border: 0;
+    font-size: 14px;
+    font-weight: 570;
+    line-height: 1.55;
+    margin: 14px 0;
+    padding: 13px 17px;
+  }
+  .ab-shell .admin-page .form-error {
+    background: #ffe6e7;
+    color: #991e32;
+  }
+  .ab-shell .form-error a {
+    text-decoration: underline;
+  }
+  .ab-shell
+    :is(
+      .admin-access,
+      .admin-review,
+      .admin-form,
+      .box-office-picker,
+      .pos-panel,
+      .staff-card,
+      .ticket-code-form,
+      .attendance-filters,
+      .financials-filters,
+      .financials-export,
+      .account-form,
+      .dashboard-panel,
+      .report-builder-step,
+      .report-builder-saved,
+      .mailer-template-card,
+      .mailer-stats,
+      .mailer-growth,
+      .email-designer-toolbar,
+      .audit-filters,
+      .report-print-controls,
+      .camper-roster-filters,
+      .camp-roster-filters,
+      .inventory-forms,
+      .admin-empty,
+      .tasks-board,
+      .tasks-create,
+      .roster-print-controls
+    ) {
+    border-radius: 19px;
+    background: white;
+    box-shadow: var(--card-shadow);
+    border-color: var(--line);
+    min-width: 0;
+  }
+  .ab-shell
+    :is(
+      .admin-form,
+      .admin-review,
+      .staff-card,
+      .pos-panel,
+      .report-builder-step,
+      .report-builder-saved,
+      .admin-access,
+      .account-form,
+      .mailer-template-card,
+      .mailer-stats,
+      .mailer-growth,
+      .financials-export
+    ) {
+    padding: clamp(17px, 2.4cqw, 30px);
+  }
+  .ab-shell
+    :is(
+      .box-office-picker,
+      .ticket-code-form,
+      .attendance-filters,
+      .financials-filters,
+      .audit-filters,
+      .report-print-controls,
+      .camper-roster-filters,
+      .camp-roster-filters,
+      .email-designer-toolbar,
+      .roster-print-controls
+    ) {
+    padding: 16px 19px;
+    gap: 12px;
+  }
+  .ab-shell
+    .admin-page
+    :is(.admin-form, .admin-table, .dashboard-metrics, .report-grid, .box-office-picker, .admin-review) {
+    margin-top: 18px;
+  }
+  .ab-shell .admin-form:not(.mailer-inline-form) {
+    max-width: 1000px;
+  }
+  .ab-shell .admin-form-grid,
+  .ab-shell .account-form-grid {
+    gap: 18px;
+  }
+  .ab-shell
+    .admin-page
+    :is(
+      .admin-form,
+      .account-form,
+      .customer-details-edit,
+      .box-office-picker,
+      .ticket-code-form,
+      .financials-filters,
+      .admin-review,
+      .report-builder-step,
+      .attendance-filters,
+      .pos-panel,
+      .audit-filters,
+      .camp-roster-filters,
+      .camper-roster-filters
+    )
+    label {
+    font-size: 14px;
+    font-weight: 640;
+    letter-spacing: -0.012em;
+    color: #40374b;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .ab-shell
+    :is(.admin-page, .ab-dialog, .roster-print-controls)
+    :is(
+      input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="hidden"],
+        [type="color"],
+        [type="range"],
+        [type="submit"]
+      ),
+      textarea,
+      select
+    ):not(.gjs-field input, .gjs-field select, .gjs-field textarea, .email-html-editor) {
+    font:
+      500 14px/1.5 "DM Sans Variable",
+      Arial,
+      sans-serif;
+    background-color: #fff;
+    color: var(--ink);
+    border: 1px solid #d7d0dc;
+    border-radius: 10px;
+    min-height: 42px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 9px 12px;
+    transition:
+      border-color 0.18s,
+      box-shadow 0.18s;
+  }
+  .ab-shell .admin-page :is(input, select, textarea):focus-visible {
+    outline: 2px solid var(--purple);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 5px #572d8d14;
+  }
+  .ab-shell .admin-page :is(input, select, textarea):disabled {
+    background-color: #f3f0f5;
+    color: #685f73;
+  }
+  .ab-shell :is(.admin-page, .ab-dialog) :is(input[type="checkbox"], input[type="radio"]) {
+    accent-color: var(--purple);
+    flex-shrink: 0;
+  }
+  .ab-shell input::file-selector-button {
+    background: #f3effb;
+    color: var(--purple);
+    border: 0;
+    border-radius: 7px;
+    padding: 7px 11px;
+    font-weight: 650;
+    cursor: pointer;
+    margin-right: 9px;
+  }
+  .ab-shell .admin-page textarea:not(.email-html-editor) {
+    resize: vertical;
+  }
+  .ab-shell :is(.admin-form, .customer-details-edit, .admin-review-actions) form,
+  .ab-shell .admin-form > * {
+    min-width: 0;
+  }
+  .ab-shell .admin-form fieldset,
+  .ab-shell .tier-editor,
+  .ab-shell .permission-group,
+  .ab-shell .segment-condition,
+  .ab-shell .inventory-receive-lines,
+  .ab-shell .class-feature-option {
+    border-color: var(--line);
+    border-radius: 14px;
+    min-width: 0;
+  }
+  .ab-shell
+    :is(
+      .tier-row,
+      .permission-group,
+      .segment-condition,
+      .tier-editor,
+      .admin-review-actions form,
+      .tasks-composer,
+      .staff-card-edit .admin-form
+    ) {
+    border-radius: 14px;
+    border-color: var(--line);
+    background: #faf8fc;
+  }
+  .ab-shell :is(.tier-row, .permission-group, .segment-condition, .tier-editor) legend {
+    color: var(--purple);
+    font-weight: 710;
+  }
+  .ab-shell .tier-row.has-error {
+    border-color: #c32938;
+  }
+  .ab-shell .admin-empty {
+    padding: 27px 22px;
+    color: var(--dim);
+    font-size: 14px;
+  }
+  .ab-shell
+    :is(
+      .admin-table,
+      .roster-table,
+      .financials-table,
+      .report-builder-table-wrap,
+      .camper-table,
+      .camp-roster-list,
+      .camp-roster-campers
+    ) {
+    border-radius: 17px;
+    box-shadow: var(--card-shadow);
+    background: #fff;
+    border: 1px solid var(--line);
+    overflow: auto;
+    max-width: 100%;
+    min-width: 0;
+    scrollbar-width: thin;
+  }
+  .ab-shell
+    :is(
+      .admin-table-head,
+      .admin-table-row,
+      .roster-head,
+      .roster-row,
+      .camper-row,
+      .camp-roster-head,
+      .camp-roster-row,
+      .camp-roster-campers-head,
+      .camp-roster-campers-row
+    ) {
+    gap: 14px;
+    padding: 15px 18px;
+    font-size: 14px;
+    line-height: 1.5;
+    border-color: var(--line);
+  }
+  .ab-shell
+    :is(
+      .admin-table-head,
+      .admin-table-row,
+      .roster-head,
+      .roster-row,
+      .camp-roster-row,
+      .camp-roster-head,
+      .camper-row
+    )
+    > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .ab-shell :is(.financials-table, .report-builder-table) :is(td, th) {
+    padding: 13px 16px;
+    font-size: 14px;
+    border-color: var(--line);
+  }
+  .ab-shell
+    .admin-page
+    :is(
+      .admin-table-head,
+      .roster-head,
+      .camper-head,
+      .camp-roster-head,
+      .camp-roster-campers-head,
+      .financials-table th,
+      .report-builder-table th
+    ) {
+    color: #534561;
+    background: #f2edf8;
+    font-size: 12.5px;
+    font-weight: 710;
+    letter-spacing: 0.012em;
+    text-transform: none;
+  }
+  .ab-shell
+    :is(
+      .admin-table-row,
+      .roster-row,
+      .financials-table tbody tr,
+      .camp-roster-row,
+      .report-builder-table tbody tr
+    ) {
+    transition: background 0.18s;
+  }
+  .ab-shell
+    :is(
+      .admin-table-row,
+      .roster-row,
+      .financials-table tbody tr,
+      .camp-roster-row,
+      .report-builder-table tbody tr
+    ):hover {
+    background-color: #fcf9ff;
+  }
+  .ab-shell :is(.admin-table-row, .roster-row, .camp-roster-row):last-child {
+    border-bottom: 0;
+  }
+  .ab-shell :is(.admin-table-row, .roster-row, .camp-roster-row) .button {
+    padding: 7px 11px;
+    font-size: 13px;
+    min-height: 36px;
+    border-radius: 9px;
+  }
+  .ab-shell .admin-table-row strong {
+    font-weight: 690;
+  }
+  .ab-shell .admin-row-note {
+    font-size: 12.5px;
+    color: var(--dim);
+  }
+  .ab-shell .status-dot {
+    width: 8px;
+    height: 8px;
+  }
+  .ab-shell :is(.flag-badge, .stock-badge, .staff-role-badge, .tasks-chip) {
+    border-radius: 8px;
+    font-weight: 660;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .ab-shell .admin-page :is(.report-grid, .dashboard-metrics) {
+    gap: 15px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-bottom: 20px;
+  }
+  .ab-shell :is(.report-grid, .dashboard-metrics) article {
+    padding: 18px 20px;
+    min-width: 0;
+    background: var(--lavender);
+    border-radius: 18px;
+    overflow-wrap: anywhere;
+  }
+  .ab-shell :is(.report-grid, .dashboard-metrics) article:nth-child(4n + 2) {
+    background: var(--mint);
+  }
+  .ab-shell :is(.report-grid, .dashboard-metrics) article:nth-child(4n + 3) {
+    background: var(--rose);
+  }
+  .ab-shell :is(.report-grid, .dashboard-metrics) article:nth-child(4n + 4) {
+    background: var(--sun);
+  }
+  .ab-shell :is(.report-grid, .dashboard-metrics) article span {
+    font-size: 14px;
+    letter-spacing: -0.01em;
+    font-weight: 620;
+    text-transform: none;
+  }
+  .ab-shell .admin-page :is(.report-grid, .dashboard-metrics) article strong {
+    color: var(--ink);
+    font-size: clamp(23px, 2.3cqw, 33px);
+    letter-spacing: -0.035em;
+    font-weight: 730;
+    line-height: 1.22;
+  }
+  .ab-shell .dashboard-metrics small {
+    font-size: 12.5px;
+    color: #494052;
+  }
+  .ab-shell .ab-home .ab-breakdown .dashboard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 0;
+  }
+  .ab-shell .dashboard-panel .dashboard-breakdown div {
+    border-color: var(--line);
+    padding-block: 12px;
+  }
+  .ab-shell .dashboard-links {
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  }
+  .ab-shell .dashboard-links a {
+    min-height: 100px;
+    position: relative;
+    background: white;
+    color: var(--ink);
+    box-shadow: var(--card-shadow);
+    border-radius: 17px;
+    transition:
+      transform 0.2s,
+      box-shadow 0.2s;
+  }
+  .ab-shell .dashboard-links .dashboard-task-tile {
+    background: #235446;
+    color: white;
+  }
+  .ab-shell .dashboard-links a[href="/admin/financials"] {
+    background: #604087;
+    color: white;
+  }
+  .ab-shell .dashboard-links a[href="/admin/camp"] {
+    background: #235da6;
+    color: white;
+  }
+  .ab-shell .dashboard-links a[href="/admin/customers"] {
+    background: #ffdfbe;
+    color: #622e10;
+  }
+  .ab-shell .dashboard-links a:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 15px #492c6014;
+  }
+  .ab-shell .dashboard-links strong {
+    font-size: 17px;
+    letter-spacing: -0.02em;
+  }
+  .ab-shell .dashboard-links .dashboard-pro-banner {
+    background: #c51e2c;
+    border-radius: 0 17px 0 10px;
+  }
+  .ab-shell :is(.mailer-nav, .mailer-filters, .inventory-views) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-block: 16px;
+    border: 0;
+    padding: 0;
+  }
+  .ab-shell :is(.mailer-nav, .mailer-filters, .inventory-views) a,
+  .ab-shell .email-designer-modes button,
+  .ab-shell .tasks-views a {
+    padding: 9px 13px;
+    font-size: 14px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-weight: 620;
+  }
+  .ab-shell :is(.mailer-nav, .mailer-filters, .inventory-views) a:is(:hover, [aria-current="page"]),
+  .ab-shell .email-designer-modes button[aria-pressed="true"] {
+    color: white;
+    background: var(--purple);
+    border-color: var(--purple);
+  }
+  .ab-shell .mailer-preview,
+  .ab-shell .email-html-preview,
+  .ab-shell .mailer-template-empty,
+  .ab-shell .email-html-editor {
+    border-radius: 12px;
+  }
+  .ab-shell .tasks-search .button {
+    white-space: nowrap;
+    flex: none;
+    padding: 8px 12px;
+  }
+  .ab-shell .tasks-board {
+    overflow: hidden;
+  }
+  .ab-shell .tasks-rail {
+    background: #ebf6ef;
+    border-color: #deece3;
+  }
+  .ab-shell .tasks-views a {
+    padding: 8px 5px;
+    font-size: 12px;
+  }
+  .ab-shell .tasks-views a[aria-current="page"] {
+    color: white;
+    background: #235446;
+    border-color: #235446;
+  }
+  .ab-shell .tasks-list a[aria-current="page"] {
+    box-shadow: inset 4px 0 #235446;
+    background: white;
+  }
+  .ab-shell .tasks-create,
+  .ab-shell .tasks-edit {
+    border-radius: 15px;
+  }
+  .ab-shell .tasks-detail-header {
+    border-color: var(--line);
+  }
+  .ab-shell .tasks-detail-section,
+  .ab-shell .tasks-discussion {
+    border-color: var(--line);
+  }
+  .ab-shell .tasks-composer {
+    padding: 12px;
+  }
+  .ab-shell .tasks-chip {
+    font-size: 12px;
+  }
+  .ab-shell .pos-panel {
+    border-radius: 21px;
+  }
+  .ab-shell .pos-tier,
+  .ab-shell .pos-total {
+    border-color: var(--line);
+  }
+  .ab-shell .pos-stepper button,
+  .ab-shell .pos-keys button {
+    border-radius: 11px;
+  }
+  .ab-shell .pos-page .button {
+    min-height: 49px;
+    font-size: 16px;
+  }
+  .ab-shell .pos-page .pos-field input {
+    font-size: 17px;
+    min-height: 50px;
+  }
+}
+@container portal (max-width:1030px) {
+  .ab-shell .admin-page :is(.dashboard-metrics, .report-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ab-shell :is(.admin-table-head, .admin-table-row, .roster-head, .roster-row, .camper-row) {
+    gap: 10px;
+    padding: 13px;
+  }
+  .ab-shell
+    :is(.admin-table, .roster-table)
+    :is(.admin-table-head, .admin-table-row, .roster-head, .roster-row) {
+    min-width: 745px;
+  }
+  .ab-shell
+    :is(
+      .account-search-table,
+      .ticket-order-table,
+      .customer-table,
+      .commerce-order-table,
+      .membership-table,
+      .mailer-table,
+      .inventory-table,
+      .camp-weeks-table
+    )
+    :is(.admin-table-head, .admin-table-row) {
+    min-width: 900px;
+  }
+}
+@container portal (max-width:720px) {
+  .ab-shell .admin-page {
+    padding-top: 18px;
+  }
+  .ab-shell :is(.admin-header, .tasks-header, .report-heading) {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ab-shell .admin-header > div:last-child {
+    gap: 8px;
+  }
+  .ab-shell .admin-header .button,
+  .ab-shell .admin-header .button-primary {
+    padding: 10px 13px;
+  }
+  .ab-shell .admin-form-grid,
+  .ab-shell .admin-review-actions,
+  .ab-shell .tasks-board {
+    grid-template-columns: 1fr;
+  }
+  .ab-shell
+    .admin-page
+    :is(.admin-table, .roster-table)
+    :is(.admin-table-head, .admin-table-row, .roster-head, .roster-row) {
+    min-width: 0;
+  }
+  .ab-shell .admin-table-row,
+  .ab-shell .roster-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 13.5px;
+    align-items: start;
+    row-gap: 9px;
+    padding: 16px;
+  }
+  .ab-shell .admin-table-row > :first-child,
+  .ab-shell .roster-row > :first-child {
+    grid-column: 1/-1;
+    font-weight: 680;
+  }
+  .ab-shell :is(.admin-table-row, .roster-row) form {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .ab-shell .admin-page :is(.dashboard-metrics, .report-grid) {
+    gap: 12px;
+  }
+  .ab-shell :is(.report-grid, .dashboard-metrics) article {
+    padding: 14px;
+  }
+  .ab-shell .admin-form,
+  .ab-shell .account-form {
+    width: 100%;
+  }
+  .ab-shell .admin-page :is(input, select, textarea):not([type="checkbox"], [type="radio"]) {
+    font-size: 16px;
+  }
+  .ab-shell .admin-review dl {
+    grid-template-columns: 1fr;
+  }
+  .ab-shell .admin-review dd + dt {
+    margin-top: 8px;
+  }
+  .ab-shell .tasks-board {
+    overflow: visible;
+  }
+  .ab-shell .tasks-rail {
+    border-radius: 16px;
+  }
+  .ab-shell .tasks-detail {
+    border-radius: 16px;
+  }
+}
+@container portal (max-width:450px) {
+  .ab-shell .admin-page :is(.dashboard-metrics, .report-grid),
+  .ab-shell .ab-home .ab-breakdown .dashboard-metrics {
+    grid-template-columns: 1fr;
+  }
+  .ab-shell .admin-table-row:has(form),
+  .ab-shell .roster-row:has(form) {
+    grid-template-columns: 1fr;
+  }
+}

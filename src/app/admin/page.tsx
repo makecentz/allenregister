@@ -1,89 +1,39 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { can, type Permission } from "@/lib/permissions";
-import { loadStaffAccess } from "@/lib/staff-access";
+import { ArrowRight, CalendarDays, Check, ChevronRight, UsersRound } from "lucide-react";
+import { can } from "@/lib/permissions";
+import { loadRevenueReport } from "@/lib/revenue-report";
 import { loadCustomerTotals } from "@/lib/customer-totals";
-import { CustomerTotalsPanel } from "@/app/admin/customer-totals-panel";
-import { createClient } from "@/lib/supabase/server";
-import { taskDates, TASK_STATUSES } from "@/lib/staff-tasks";
+import { TASK_STATUSES } from "@/lib/staff-tasks";
+import { displayDay, dollars, recentSales, scheduleFor, weekFor } from "@/lib/portal-overview";
+import { portalData } from "./portal-data";
+import { staffTools } from "./navigation";
+import { CustomerTotalsPanel } from "./customer-totals-panel";
+import { updateStaffTaskStatus } from "./tasks/actions";
+import { SalesChart } from "./sales-chart";
+import { RegistrationOptions, Schedule } from "./schedule";
+import { Initials, StatNumber } from "./portal-ui";
+import { brushes, cards, enrolled } from "./overview-art";
 
 export const instant = false;
-
-type RegistrationMetric = {
+type NewRegistration = {
   account_id: string;
+  created_at: string;
   status: string;
   price_cents: number;
-  created_at: string;
-  catalog_items: { item_type?: string } | null;
+  id: string;
+  catalog_items: { title: string } | null;
+  participants: { first_name: string; last_name: string } | null;
 };
-type TicketOrderMetric = {
-  account_id: string;
-  status: string;
-  total_cents: number;
-  created_at: string;
-};
-type CommerceOrderMetric = {
-  account_id: string;
-  status: string;
-  subtotal_cents: number;
-  created_at: string;
-};
-type DonationMetric = { account_id: string; status: string; amount_cents: number; created_at: string };
-
-const DASHBOARD_LINKS: {
-  href: string;
-  title: string;
-  description: string;
-  permission: Permission | readonly Permission[];
-  pro?: boolean;
-  // Most-used areas, shown at the top of the dashboard above a divider.
-  top?: boolean;
-}[] = [
-  { href: "/admin/classes", title: "Classes", description: "Manage course catalog and schedules", permission: "catalog" },
-  { href: "/admin/camp", title: "Summer camp", description: "Manage camp sessions and capacity", permission: "catalog", top: true },
-  { href: "/admin/events", title: "Events", description: "Create productions and ticket tiers", permission: "catalog", pro: true },
-  { href: "/admin/ticket-orders", title: "Ticket orders", description: "Review sales and attendance", permission: "orders" },
-  { href: "/admin/box-office", title: "Box office", description: "Sell tickets in person and exchange tickets", permission: "box_office" },
-  { href: "/admin/account-credit", title: "Account credit", description: "Turn unused classes into household credit", permission: "account_credit" },
-  { href: "/admin/mailer", title: "Allens Lane Mailer", description: "Newsletters, automations and the mailing list", permission: "mailer", pro: true },
-  { href: "/admin/check-in", title: "Check-in", description: "Scan or enter ticket codes", permission: "check_in" },
-  { href: "/admin/attendance", title: "Attendance", description: "Track class and camp participation", permission: "attendance", top: true },
-  { href: "/admin/waitlist", title: "Waitlists", description: "Offer and manage program spaces", permission: "waitlist" },
-  { href: "/admin/communications", title: "Email students", description: "Send updates to confirmed households", permission: "communications" },
-  { href: "/admin/reports", title: "Reports", description: "Export rosters and review activity", permission: "reports", top: true },
-  { href: "/admin/reports/builder", title: "Report builder", description: "Build, save and print your own reports from the database", permission: "report_builder" },
-  { href: "/admin/financials", title: "Financials", description: "Review revenue, print financial reports, and export to QuickBooks", permission: "reports", top: true },
-  { href: "/admin/products", title: "Shop", description: "Add and edit shop products", permission: "products" },
-  { href: "/admin/inventory", title: "Inventory", description: "Stock levels, shipments and low-stock alerts", permission: ["inventory_receive", "inventory_adjust"] },
-  { href: "/admin/inventory/receive", title: "Receive a shipment", description: "Log a delivery so shop stock goes up", permission: "inventory_receive" },
-  { href: "/admin/orders", title: "Orders", description: "Review shop and membership purchases", permission: "orders" },
-  { href: "/admin/memberships", title: "Memberships", description: "Manage plans and paid members", permission: "memberships", top: true },
-  { href: "/admin/customers", title: "Customers", description: "Review household activity and purchases", permission: "customers", top: true },
-  { href: "/admin/instructors", title: "Instructors", description: "Manage public teaching profiles", permission: "catalog" },
-  { href: "/admin/funds", title: "Giving", description: "Manage donation funds", permission: "donations" },
-  { href: "/admin/promo-codes", title: "Promo codes", description: "Create and track checkout discounts", permission: "discounts" },
-  { href: "/admin/scholarships", title: "Scholarships", description: "Review applications and awards", permission: "scholarships" },
-  { href: "/admin/payment-plans", title: "Payment plans", description: "Track monthly tuition payments", permission: "payment_plans" },
-  { href: "/admin/audit-log", title: "Audit log", description: "See who changed what, and when", permission: "audit_log" },
-];
-
-function dayLabel(value: string) {
-  return new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(
-    new Date(value),
-  );
-}
 
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ message?: string; error?: string }>;
+  searchParams: Promise<{ message?: string; error?: string; date?: string }>;
 }) {
-  const { message, error } = await searchParams;
-  const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const user = claimsData?.claims;
+  const { message, error, date } = await searchParams;
+  const { user, access, today, supabase, tasks, taskError, overdue, upcoming } = await portalData();
   if (!user) redirect("/login?next=/admin");
-  const access = await loadStaffAccess(supabase, user.sub);
   if (!access)
     return (
       <main className="admin-page">
@@ -92,8 +42,8 @@ export default async function AdminPage({
           <p className="eyebrow">Allens Lane staff</p>
           <h1>Access pending</h1>
           <p>
-            Your account is active, but it has not yet been assigned a staff
-            role. Ask the super user to activate access.
+            Your account is active, but it has not yet been assigned a staff role. Ask the super user to
+            activate access.
           </p>
           <Link className="button button-primary" href="/account">
             Go to my account
@@ -102,53 +52,113 @@ export default async function AdminPage({
       </main>
     );
 
-  const { today: taskToday, weekAhead } = taskDates();
-  const staffAssignments = `responsible.eq.${user.sub},accountable.eq.${user.sub}`;
-  const reminderCount = () => supabase.from("staff_tasks").select("id", { count: "exact", head: true })
-    .neq("status", "done").or(staffAssignments);
-  const [{ count: overdueTasks }, { count: upcomingTasks }, dailyTasks, customers] = await Promise.all([
-    reminderCount().lt("due_on", taskToday),
-    reminderCount().gte("due_on", taskToday).lte("due_on", weekAhead),
-    supabase.from("staff_tasks").select("id,title,status,due_on")
-      .neq("status", "done").or(staffAssignments).lte("due_on", taskToday)
-      .order("due_on").order("title").order("id").limit(5),
-    can(access, "customers") || can(access, "reports") ? loadCustomerTotals(supabase) : null,
+  const reports = can(access, "reports");
+  const calendar = can(access, ["catalog", "reports", "attendance"]);
+  const week = weekFor(today, date);
+  const [customers, programs, sessions] = await Promise.all([
+    can(access, ["customers", "reports"]) ? loadCustomerTotals(supabase) : null,
+    calendar
+      ? supabase
+          .from("catalog_items")
+          .select("id,title,item_type,starts_on,ends_on,location,metadata")
+          .eq("status", "published")
+          .in("item_type", ["class", "camp"])
+          .lte("starts_on", week.days[6])
+          .or(`ends_on.gte.${week.days[0]},starts_on.gte.${week.days[0]}`)
+      : null,
+    calendar
+      ? supabase
+          .from("catalog_sessions")
+          .select("id,starts_at,doors_open_at,location,catalog_items!inner(id,title,item_type,location,status)")
+          .eq("catalog_items.status", "published")
+          .eq("catalog_items.item_type", "event")
+          .gte("starts_at", week.days[0] + "T00:00:00Z")
+          .lte("starts_at", week.days[6] + "T23:59:59-05:00")
+      : null,
   ]);
   const customerTotals = customers?.totals ? (
     <CustomerTotalsPanel totals={customers.totals} />
   ) : customers ? (
-    <p className="form-error">Customer totals could not load{customers.error ? `: ${customers.error.message}` : "."}</p>
+    <p className="form-error">
+      Customer totals could not load{customers.error ? " · " + customers.error.message : "."}
+    </p>
   ) : null;
-  const tasksAtAGlance = (
-    <section className="dashboard-daily-tasks" aria-labelledby="dashboard-daily-tasks-title">
-      <div className="dashboard-daily-tasks-heading">
-        <div>
-          <h2 id="dashboard-daily-tasks-title">Tasks at a glance</h2>
-          <p>Overdue tasks and tasks due today that you lead.</p>
-        </div>
-        <Link className="button" href="/admin/tasks?view=mine">See more tasks</Link>
+  const schedule = calendar && (
+    <Schedule
+      key={week.date}
+      start={week.date}
+      today={today}
+      days={week.days}
+      entries={scheduleFor(
+        week.days,
+        programs?.data ?? [],
+        (sessions?.data ?? []) as unknown as Parameters<typeof scheduleFor>[2],
+      )}
+      failed={!!programs?.error || !!sessions?.error}
+      attendance={can(access, "attendance")}
+      catalog={can(access, "catalog")}
+      boxOffice={can(access, "box_office")}
+    />
+  );
+  const heading = (
+    <header className="admin-header">
+      <h1>Admin dashboard</h1>
+      <div>
+        <span className="ab-today">
+          <CalendarDays size={18} />
+          {displayDay(today, { dateStyle: "full" })}
+        </span>
+        {calendar && <RegistrationOptions boxOffice={can(access, "box_office")} />}
       </div>
-      {dailyTasks.error ? (
-        <p role="alert">Today’s tasks couldn’t load.</p>
-      ) : dailyTasks.data?.length ? (
-        <ul>
-          {dailyTasks.data.map((task) => (
-            <li key={task.id}>
-              <Link href={`/admin/tasks?view=mine&task=${task.id}`}>{task.title}</Link>
-              <span>{TASK_STATUSES[task.status as keyof typeof TASK_STATUSES]}</span>
-              <time dateTime={task.due_on}>
-                {task.due_on < taskToday ? "Overdue" : "Due today"}
-              </time>
-            </li>
-          ))}
-        </ul>
-      ) : <p>You have no overdue tasks or tasks due today.</p>}
+    </header>
+  );
+  const tasksAtAGlance = (
+    <section className="ab-panel ab-tasks" id="daily-tasks">
+      <div className="ab-heading">
+        <h2>Tasks & reminders</h2>
+        <Link className="ab-link" href="/admin/tasks?view=mine">
+          View all <ArrowRight size={15} />
+        </Link>
+      </div>
+      {taskError ? (
+        <p className="form-error">Tasks could not load.</p>
+      ) : tasks.length ? (
+        tasks.map((task) => (
+          <div className="ab-task" key={task.id}>
+            <form action={updateStaffTaskStatus}>
+              <input type="hidden" name="source" value="dashboard" />
+              <input type="hidden" name="status" value="done" />
+              <input type="hidden" name="id" value={task.id} />
+              <button aria-label={`Mark ${task.title} complete`} title="Mark complete">
+                <Check size={14} />
+              </button>
+            </form>
+            <Link href={`/admin/tasks?view=mine&task=${task.id}`}>
+              {task.title}
+              {task.status !== "todo" && <small>{TASK_STATUSES[task.status]}</small>}
+            </Link>
+            <time className={task.due_on < today ? "ab-late" : ""} dateTime={task.due_on}>
+              {task.due_on < today ? "Overdue" : "Today"}
+            </time>
+          </div>
+        ))
+      ) : (
+        <p>No overdue tasks or tasks due today.</p>
+      )}
     </section>
   );
-  const links = DASHBOARD_LINKS.filter((link) => can(access, link.permission));
+  const links = staffTools(access).filter((link) => link.href !== "/admin/staff");
   // Top tiles follow the order staff asked for, not the list order above.
-  const TOP_ORDER = ["/admin/camp", "/admin/customers", "/admin/financials", "/admin/reports", "/admin/attendance", "/admin/memberships"];
-  const topLinks = links.filter((link) => link.top)
+  const TOP_ORDER = [
+    "/admin/camp",
+    "/admin/customers",
+    "/admin/financials",
+    "/admin/reports",
+    "/admin/attendance",
+    "/admin/memberships",
+  ];
+  const topLinks = links
+    .filter((link) => link.top)
     .sort((a, b) => TOP_ORDER.indexOf(a.href) - TOP_ORDER.indexOf(b.href));
   const otherLinks = links.filter((link) => !link.top);
   const linkTile = (link: (typeof links)[number]) => (
@@ -168,9 +178,11 @@ export default async function AdminPage({
     <section className="dashboard-links">
       <Link className="dashboard-task-tile" href="/admin/tasks">
         <strong>Tasks &amp; reminders</strong>
-        <span>{overdueTasks === null || upcomingTasks === null
-          ? "Open the staff task board"
-          : `${overdueTasks} overdue · ${upcomingTasks} due in the next 7 days`}</span>
+        <span>
+          {overdue === null || upcoming === null
+            ? "Open the staff task board"
+            : `${overdue} overdue · ${upcoming} due in the next 7 days`}
+        </span>
       </Link>
       {access.isSuperAdmin ? (
         <Link href="/admin/staff">
@@ -184,30 +196,21 @@ export default async function AdminPage({
     </section>
   );
 
-  // Admins without the Reports permission see only their own areas, not
-  // sales and revenue figures.
-  if (!can(access, "reports"))
+  if (!reports)
     return (
-      <main className="admin-page">
-        <header className="admin-header">
-          <div>
-            <p className="eyebrow">Allens Lane staff portal</p>
-            <h1>Admin dashboard</h1>
-          </div>
-          <div>
-            <Link className="admin-home" href="/">
-              View website
-            </Link>
-          </div>
-        </header>
+      <main className="admin-page ab-home">
+        {heading}
+        {notices}
         <p className="admin-page-intro">
           {links.length
-            ? "These are the parts of the staff portal you can use. Ask the super user if you need access to something else."
-            : "Your admin account does not have any permissions yet. Ask the super user to choose what you can do."}
+            ? "These are the areas you can access. Ask the super user if you need another tool."
+            : "Ask the super user to choose which areas you can access."}
         </p>
-        {notices}
         {customerTotals}
-        {tasksAtAGlance}
+        <div className="ab-board">
+          {tasksAtAGlance}
+          {schedule}
+        </div>
         {linkSection}
       </main>
     );
@@ -217,18 +220,17 @@ export default async function AdminPage({
     { count: publishedCount },
     { count: classCount },
     { count: eventCount },
-    { data: registrations },
-    { data: ticketOrders },
-    { data: commerceOrders },
-    { data: donations },
+    registered,
+    pending,
+    classCountResult,
+    campCountResult,
+    revenue,
     { count: issuedTicketCount },
     { data: recentItems },
+    recentPeople,
   ] = await Promise.all([
     supabase.from("catalog_items").select("id", { count: "exact", head: true }),
-    supabase
-      .from("catalog_items")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "published"),
+    supabase.from("catalog_items").select("id", { count: "exact", head: true }).eq("status", "published"),
     supabase
       .from("catalog_items")
       .select("id", { count: "exact", head: true })
@@ -239,24 +241,20 @@ export default async function AdminPage({
       .select("id", { count: "exact", head: true })
       .eq("item_type", "event")
       .eq("status", "published"),
+    supabase.from("registrations").select("id", { count: "exact", head: true }).eq("status", "confirmed"),
     supabase
       .from("registrations")
-      .select("account_id,status,price_cents,created_at,catalog_items(item_type)"),
+      .select("id", { count: "exact", head: true })
+      .in("status", ["draft", "pending_payment"]),
     supabase
-      .from("ticket_orders")
-      .select("account_id,status,total_cents,created_at")
-      .order("created_at", { ascending: false })
-      .limit(500),
+      .from("registrations")
+      .select("id,catalog_items!inner(item_type)", { count: "exact", head: true })
+      .eq("catalog_items.item_type", "class"),
     supabase
-      .from("orders")
-      .select("account_id,status,subtotal_cents,created_at")
-      .order("created_at", { ascending: false })
-      .limit(500),
-    supabase
-      .from("donations")
-      .select("account_id,status,amount_cents,created_at")
-      .order("created_at", { ascending: false })
-      .limit(500),
+      .from("registrations")
+      .select("id,catalog_items!inner(item_type)", { count: "exact", head: true })
+      .eq("catalog_items.item_type", "camp"),
+    loadRevenueReport(supabase).catch(() => null),
     supabase
       .from("tickets")
       .select("id", { count: "exact", head: true })
@@ -266,94 +264,135 @@ export default async function AdminPage({
       .select("id,title,item_type,status,starts_on,price_cents")
       .order("created_at", { ascending: false })
       .limit(6),
+    can(access, "customers")
+      ? supabase
+          .from("registrations")
+          .select(
+            "id,account_id,status,price_cents,created_at,catalog_items(title),participants(first_name,last_name)",
+          )
+          .order("created_at", { ascending: false })
+          .limit(3)
+      : null,
   ]);
 
-  const registrationRows = (registrations ??
-    []) as unknown as RegistrationMetric[];
-  const orderRows = (ticketOrders ?? []) as TicketOrderMetric[];
-  const commerceRows = (commerceOrders ?? []) as CommerceOrderMetric[];
-  const donationRows = (donations ?? []) as DonationMetric[];
-  const confirmedRegistrations = registrationRows.filter(
-    (registration) => registration.status === "confirmed",
-  ).length;
-  const pendingRegistrations = registrationRows.filter(
-    (registration) =>
-      registration.status === "draft" ||
-      registration.status === "pending_payment",
-  ).length;
-  const ticketRevenue = orderRows
-    .filter((order) => order.status === "paid")
-    .reduce((sum, order) => sum + order.total_cents, 0);
-  const commerceRevenue = commerceRows
-    .filter((order) => order.status === "paid")
-    .reduce((sum, order) => sum + order.subtotal_cents, 0);
-  const registrationRevenue = registrationRows
-    .filter((registration) => registration.status === "confirmed")
-    .reduce((sum, registration) => sum + registration.price_cents, 0);
-  const donationRevenue = donationRows
-    .filter((donation) => donation.status === "paid")
-    .reduce((sum, donation) => sum + donation.amount_cents, 0);
-  const portalRevenue =
-    ticketRevenue + commerceRevenue + registrationRevenue + donationRevenue;
-  const today = new Date();
-  const dailySales = Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(today);
-    day.setDate(today.getDate() - (6 - index));
-    const key = day.toISOString().slice(0, 10);
-    const total =
-      orderRows
-        .filter(
-          (order) =>
-            order.status === "paid" && order.created_at.slice(0, 10) === key,
-        )
-        .reduce((sum, order) => sum + order.total_cents, 0) +
-      commerceRows
-        .filter(
-          (order) =>
-            order.status === "paid" && order.created_at.slice(0, 10) === key,
-        )
-        .reduce((sum, order) => sum + order.subtotal_cents, 0) +
-      registrationRows
-        .filter(
-          (registration) =>
-            registration.status === "confirmed" &&
-            registration.created_at.slice(0, 10) === key,
-        )
-        .reduce((sum, registration) => sum + registration.price_cents, 0) +
-      donationRows
-        .filter(
-          (donation) =>
-            donation.status === "paid" && donation.created_at.slice(0, 10) === key,
-        )
-        .reduce((sum, donation) => sum + donation.amount_cents, 0);
-    return { label: dayLabel(day.toISOString()), total };
-  });
-  const maxSales = Math.max(...dailySales.map((day) => day.total), 1);
-  const classRegistrations = registrationRows.filter(
-    (registration) => registration.catalog_items?.item_type === "class",
-  ).length;
-  const campRegistrations = registrationRows.filter(
-    (registration) => registration.catalog_items?.item_type === "camp",
-  ).length;
-
+  const confirmedRegistrations = registered.count ?? "—";
+  const pendingRegistrations = pending.count ?? "—";
+  const classRegistrations = classCountResult.count ?? "—";
+  const campRegistrations = campCountResult.count ?? "—";
+  const amount = (source?: string) =>
+    (revenue ?? []).reduce((sum, row) => sum + (!source || row.source === source ? row.amount_cents : 0), 0);
+  const totals = customers?.totals;
+  const recent = (recentPeople?.data ?? []) as unknown as NewRegistration[];
+  const unavailable =
+    !revenue || registered.error || pending.error || classCountResult.error || campCountResult.error;
+  const sales = recentSales(
+    today,
+    (revenue ?? []).map((row) => ({ created_at: row.created_at, cents: row.amount_cents })),
+  );
+  const highlights = [
+    {
+      title: "Customers",
+      value: totals?.accounts,
+      description: totals ? `${totals.with_children.toLocaleString("en-US")} families with children` : "",
+      art: <UsersRound className="illustration" strokeWidth={1.5} />,
+    },
+    {
+      title: "Active classes",
+      value: classCount,
+      description: `${publishedCount ?? 0} published offerings`,
+      art: brushes,
+    },
+    {
+      title: "Past enrollments",
+      value: totals ? totals.past_camp + totals.past_class : null,
+      description: totals
+        ? `${totals.past_class.toLocaleString("en-US")} classes · ${totals.past_camp.toLocaleString("en-US")} camp`
+        : "",
+      art: enrolled,
+    },
+    { title: "Current members", value: totals?.members, description: "Active memberships", art: cards },
+  ];
   return (
-    <main className="admin-page">
-      <header className="admin-header">
-        <div>
-          <p className="eyebrow">Allens Lane staff portal</p>
-          <h1>Admin dashboard</h1>
+    <main className="admin-page ab-home">
+      {heading}
+      {notices}
+      <section className="ab-metrics" aria-label="Overview">
+        {highlights.map(({ title, value, description, art }) => (
+          <article key={title}>
+            <h2>{title}</h2>
+            <strong>{value == null ? "—" : <StatNumber value={value} />}</strong>
+            <small>{description}</small>
+            {art}
+          </article>
+        ))}
+      </section>
+      {unavailable && (
+        <p className="form-error">
+          Some sales or registration records could not load. The totals below may be incomplete.
+        </p>
+      )}
+      <div className="ab-board">
+        <div className="ab-stack">
+          {revenue ? (
+            <SalesChart sales={sales} />
+          ) : (
+            <div className="ab-panel">Sales could not load. Try again later.</div>
+          )}
+          {recentPeople && (
+            <section className="ab-panel ab-recent">
+              <div className="ab-heading">
+                <h2>Recent registrations</h2>
+                <Link href="/admin/reports?report=registrations" className="ab-link">
+                  View all <ArrowRight size={15} />
+                </Link>
+              </div>
+              {recentPeople.error ? (
+                <p className="form-error">Recent registrations could not load.</p>
+              ) : !recent.length ? (
+                <p className="ab-quiet">New registrations will appear here.</p>
+              ) : (
+                recent.map((row) => {
+                  const person =
+                    [row.participants?.first_name, row.participants?.last_name].filter(Boolean).join(" ") ||
+                    "Customer";
+                  return (
+                    <Link className="ab-recent-row" key={row.id} href={`/admin/customers/${row.account_id}`}>
+                      <Initials name={person} />
+                      <span>
+                        <b>{person}</b>
+                        <small>
+                          {new Intl.DateTimeFormat("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                            timeZone: "America/New_York",
+                          }).format(new Date(row.created_at))}
+                        </small>
+                      </span>
+                      <span>{row.catalog_items?.title || "Program"}</span>
+                      <span className="ab-status" data-state={row.status}>
+                        {row.status.replaceAll("_", " ")}
+                      </span>
+                      <b>{dollars(row.price_cents)}</b>
+                      <ChevronRight size={17} />
+                    </Link>
+                  );
+                })
+              )}
+            </section>
+          )}
+          {!recentPeople && tasksAtAGlance}
         </div>
-        <div>
-          <Link className="admin-home" href="/">
-            View website
-          </Link>
+        <div className="ab-stack">
+          {schedule}
+          {recentPeople && tasksAtAGlance}
         </div>
-      </header>
+      </div>
+      <h2 className="admin-section-title">Registration & revenue</h2>
       <p className="admin-page-intro">
-        A live operational overview of programs, customers, ticketing, and
-        revenue.
+        Portal sales include paid ticket, shop, membership and donation activity and confirmed tuition.
       </p>
-      {customerTotals}
       <section className="dashboard-metrics">
         <article>
           <span>Published offerings</span>
@@ -372,52 +411,23 @@ export default async function AdminPage({
         </article>
         <article>
           <span>Portal revenue</span>
-          <strong>
-            $
-            {(portalRevenue / 100).toLocaleString("en-US", {
-              minimumFractionDigits: 2,
-            })}
-          </strong>
+          <strong>{revenue ? dollars(amount()) : "—"}</strong>
           <small>
-            {issuedTicketCount ?? 0} issued tickets · $
-            {(commerceRevenue / 100).toLocaleString("en-US", {
-              minimumFractionDigits: 2,
-            })} shop & membership · $
-            {(registrationRevenue / 100).toLocaleString("en-US", {
-              minimumFractionDigits: 2,
-            })} tuition · $
-            {(donationRevenue / 100).toLocaleString("en-US", {
-              minimumFractionDigits: 2,
-            })} giving
+            {issuedTicketCount ?? "—"} issued tickets
+            {revenue && (
+              <>
+                {" "}
+                · {dollars(amount("Ticketing"))} tickets · {dollars(amount("Commerce"))} shop &amp; membership ·{" "}
+                {dollars(amount("Registration"))} tuition · {dollars(amount("Donation"))} giving
+              </>
+            )}
           </small>
         </article>
       </section>
-      {tasksAtAGlance}
-      <section className="dashboard-grid">
-        <article className="dashboard-panel dashboard-chart">
-          <div>
-            <p className="eyebrow">Portal sales</p>
-            <h2>Sales, last 7 days</h2>
-          </div>
-          <div
-            className="bar-chart"
-            aria-label="Portal sales for the past seven days"
-          >
-            {dailySales.map((day) => (
-              <div key={day.label}>
-                <span
-                  style={{
-                    height: `${Math.max((day.total / maxSales) * 100, day.total ? 8 : 2)}%`,
-                  }}
-                  title={`$${(day.total / 100).toFixed(2)}`}
-                />
-                <small>{day.label}</small>
-              </div>
-            ))}
-          </div>
-          <p className="dashboard-caption">
-            Paid ticket, shop, membership, class, camp, and donation activity.
-          </p>
+      <section className="ab-board ab-breakdown">
+        <article className="dashboard-panel">
+          <h2>Customer totals</h2>
+          {customerTotals}
         </article>
         <article className="dashboard-panel">
           <p className="eyebrow">Registration health</p>
@@ -446,7 +456,9 @@ export default async function AdminPage({
           </dl>
         </article>
       </section>
-      {notices}
+      <h2 className="admin-section-title" id="tools">
+        All tools
+      </h2>
       {linkSection}
       <section className="report-section">
         <div className="report-heading">
@@ -474,17 +486,12 @@ export default async function AdminPage({
                   {item.status}
                 </span>
                 <span>{item.starts_on ?? "—"}</span>
-                <span>
-                  {item.price_cents === 0
-                    ? "Free"
-                    : `$${(item.price_cents / 100).toFixed(2)}`}
-                </span>
+                <span>{item.price_cents === 0 ? "Free" : `$${(item.price_cents / 100).toFixed(2)}`}</span>
               </div>
             ))
           ) : (
             <p className="admin-empty">
-              No catalog items yet. Add the first class, event, camp, product,
-              or membership plan.
+              No catalog items yet. Add the first class, event, camp, product, or membership plan.
             </p>
           )}
         </div>
