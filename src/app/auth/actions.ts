@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { afterSignInPath } from "@/lib/after-sign-in";
 import { createClient } from "@/lib/supabase/server";
 
 function value(formData: FormData, key: string) {
@@ -48,7 +49,7 @@ export async function updatePassword(formData: FormData) {
   const password = value(formData, "password");
   if (password.length < 8) redirect(withMessage("/update-password", "error", "Use a password of at least 8 characters."));
   const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password });
+  const { data, error } = await supabase.auth.updateUser({ password });
   if (error) redirect(withMessage("/update-password", "error", error.message));
-  redirect("/account");
+  redirect(await afterSignInPath(supabase, data.user.id));
 }
