@@ -545,12 +545,49 @@
     grid-template-columns: repeat(auto-fit, minmax(min(218px, 100%), 1fr));
     gap: 10px;
   }
-  .ab-all-tools a {
-    font-weight: 620;
-    padding: 13px;
+  .ab-tool {
+    display: flex;
     background: #faf8f6;
     border: 1px solid var(--line);
     border-radius: 12px;
+  }
+  .ab-tool a {
+    flex: 1;
+    min-width: 0;
+    font-weight: 620;
+    padding: 13px;
+    border-radius: 12px;
+  }
+  .ab-pin {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    border-radius: 12px;
+    color: var(--dim);
+  }
+  .ab-pin[aria-pressed="true"] {
+    color: var(--purple);
+  }
+  .ab-pin:is(span, [aria-pressed="true"]) svg {
+    fill: currentColor;
+  }
+  span.ab-pin {
+    opacity: 0.45;
+  }
+  button.ab-pin:hover {
+    background: #f3eefa;
+    color: var(--purple);
+  }
+  .ab-pin-help {
+    margin: -8px 0 16px;
+    color: var(--dim);
+    font-size: 14px;
+  }
+  .ab-pin-error:not(:empty) {
+    margin: 0 0 14px;
+    color: var(--red);
+    font-weight: 620;
   }
   .ab-all-tools small {
     margin-left: 8px;
