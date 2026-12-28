@@ -3,6 +3,7 @@ import { SiteFrame } from "@/components/site-frame";
 import { staffTools } from "./navigation";
 import { portalData } from "./portal-data";
 import { PortalShell } from "./portal-shell";
+import { readPins } from "./sidebar-pins";
 import "@fontsource-variable/dm-sans/standard.css";
 import "@/components/portal/portal.css";
 import "./workspace.css";
@@ -21,6 +22,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       name={typeof name === "string" && name.trim() ? name : user.email || "Staff"}
       superAdmin={access.isSuperAdmin}
       tools={staffTools(access)}
+      savedPins={readPins(user.user_metadata?.sidebar_pins)}
       tasks={tasks}
       dueCount={dueCount}
       today={today}

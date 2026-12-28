@@ -280,7 +280,11 @@ export function PortalFrame({
       {popup === "search" && search(close)}
       {popup === "tools" && tools && (
         <PortalDialog title="All tools" onClose={close} wide>
-          <div className="ab-all-tools" onClick={close}>
+          <div
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest("a")) close();
+            }}
+          >
             {tools}
           </div>
         </PortalDialog>

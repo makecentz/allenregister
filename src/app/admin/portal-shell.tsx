@@ -2,28 +2,47 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
   BadgeCheck,
+  Boxes,
   CalendarDays,
   ChartNoAxesCombined,
   ClipboardCheck,
   Drama,
+  FileChartColumn,
+  Gift,
+  GraduationCap,
   Grid2X2,
+  HandCoins,
+  History,
   LayoutDashboard,
+  ListOrdered,
+  Mail,
+  Newspaper,
+  PackageCheck,
   Palette,
+  Pin,
+  ReceiptText,
+  ScanLine,
   Search,
   Settings,
+  ShieldCheck,
+  ShoppingBag,
   SquareCheckBig,
   TentTree,
   Ticket,
+  TicketPercent,
   UsersRound,
   Wallet,
+  WalletCards,
   type LucideIcon,
 } from "lucide-react";
-import { PortalFrame, type PortalGroup } from "@/components/portal/frame";
+import { PortalFrame, type PortalGroup, type PortalItem } from "@/components/portal/frame";
 import type { StaffTool } from "./navigation";
+import { saveSidebarPins } from "./sidebar-actions";
+import { FIXED_TOOLS, togglePin } from "./sidebar-pins";
 import type { PortalTask } from "./portal-data";
 import { searchPortal, type SearchMatch } from "./portal-search";
 import { PortalDialog } from "@/components/portal/portal-ui";
@@ -41,13 +60,8 @@ const sections: { title: string; items: NavItem[] }[] = [
   },
   {
     title: "Programs",
-    items: [
-      ["/classes", "Classes", Palette],
-      ["/camp", "Summer camp", TentTree],
-      ["/events", "Events", Drama],
-      ["/box-office", "Box office", Ticket],
-      ["/attendance", "Attendance", ClipboardCheck],
-    ],
+    // Filled from the pins each person picks in All tools.
+    items: [],
   },
   {
     title: "Business",
@@ -60,9 +74,36 @@ const sections: { title: string; items: NavItem[] }[] = [
   },
 ];
 
+const pinIcons: Record<string, LucideIcon> = {
+  "/admin/classes": Palette,
+  "/admin/camp": TentTree,
+  "/admin/events": Drama,
+  "/admin/ticket-orders": ReceiptText,
+  "/admin/box-office": Ticket,
+  "/admin/account-credit": WalletCards,
+  "/admin/mailer": Newspaper,
+  "/admin/check-in": ScanLine,
+  "/admin/attendance": ClipboardCheck,
+  "/admin/waitlist": ListOrdered,
+  "/admin/communications": Mail,
+  "/admin/reports/builder": FileChartColumn,
+  "/admin/products": ShoppingBag,
+  "/admin/inventory": Boxes,
+  "/admin/inventory/receive": PackageCheck,
+  "/admin/orders": ReceiptText,
+  "/admin/instructors": GraduationCap,
+  "/admin/funds": Gift,
+  "/admin/promo-codes": TicketPercent,
+  "/admin/scholarships": HandCoins,
+  "/admin/payment-plans": CalendarDays,
+  "/admin/audit-log": History,
+  "/admin/staff": ShieldCheck,
+};
+
 type Props = {
   children: ReactNode;
   tools: StaffTool[];
+  savedPins: string[];
   name: string;
   superAdmin: boolean;
   tasks: PortalTask[];
@@ -145,9 +186,45 @@ function PortalSearch({ tools, close }: { tools: StaffTool[]; close: () => void 
   );
 }
 
+function ToolTile({
+  tool,
+  pinned,
+  onPin,
+}: {
+  tool: Pick<StaffTool, "href" | "title" | "pro">;
+  pinned: boolean;
+  onPin: (href: string) => void;
+}) {
+  return (
+    <div className="ab-tool">
+      <Link href={tool.href}>
+        {tool.title}
+        {tool.pro && <small>Pro</small>}
+      </Link>
+      {FIXED_TOOLS.includes(tool.href) ? (
+        <span className="ab-pin" role="img" aria-label="Always in the sidebar" title="Always in the sidebar">
+          <Pin size={17} />
+        </span>
+      ) : (
+        <button
+          type="button"
+          className="ab-pin"
+          aria-pressed={pinned}
+          aria-label={`Pin ${tool.title} to the sidebar`}
+          title={pinned ? "Unpin from the sidebar" : "Pin to the sidebar"}
+          onClick={() => onPin(tool.href)}
+        >
+          <Pin size={17} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function PortalShell({
   children,
   tools,
+  savedPins,
   name,
   superAdmin,
   tasks,
@@ -158,38 +235,68 @@ export function PortalShell({
   taskError,
 }: Props) {
   const pathname = usePathname();
+  const [pins, setPins] = useState(savedPins);
+  const [pinError, setPinError] = useState(false);
+  const pin = (href: string) => {
+    setPins(togglePin(pins, href));
+    setPinError(false);
+    startTransition(async () => {
+      const saved = await saveSidebarPins(togglePin(pins, href)).catch(() => false);
+      if (saved) return;
+      // Undo only this change, in case other pins were changed while it was saving.
+      startTransition(() => {
+        setPins((now) => {
+          const others = now.filter((item) => item !== href);
+          const place = pins.indexOf(href);
+          return place < 0 ? others : others.toSpliced(place, 0, href);
+        });
+        setPinError(true);
+      });
+    });
+  };
   const allowed = new Set(tools.map((item) => item.href));
-  const visible = sections
+  const groups: PortalGroup[] = sections
     .map(({ title, items }) => ({
       title,
-      items: items.filter(([p]) => {
-        if (p === "#schedule")
-          return (
-            allowed.has("/admin/reports") || allowed.has("/admin/classes") || allowed.has("/admin/attendance")
-          );
-        return !p || p === "/tasks" || p === "#tools" || allowed.has("/admin" + p);
-      }),
+      items:
+        title === "Programs"
+          ? pins.flatMap((href): PortalItem[] => {
+              const tool = tools.find((item) => item.href === href);
+              return tool ? [[href, tool.title, pinIcons[href] ?? Pin]] : [];
+            })
+          : items
+              .filter(([p]) => {
+                if (p === "#schedule")
+                  return (
+                    allowed.has("/admin/reports") ||
+                    allowed.has("/admin/classes") ||
+                    allowed.has("/admin/attendance")
+                  );
+                return !p || p === "/tasks" || p === "#tools" || allowed.has("/admin" + p);
+              })
+              .map(([path, label, icon]): PortalItem => [
+                path === "#tools" ? path : "/admin" + path,
+                label,
+                icon,
+                path === "/tasks" ? dueCount : 0,
+              ]),
     }))
     .filter((group) => group.items.length);
+  // The longest match wins, so Report builder is not also counted as Reports.
   const selected =
-    visible
-      .flatMap((group) => group.items)
-      .find(
-        ([p]) =>
-          p && !p.startsWith("#") && (pathname === "/admin" + p || pathname.startsWith("/admin" + p + "/")),
-      )?.[0] ?? (pathname === "/admin" ? "" : "#tools");
-  const toHref = (path: string) => (path === "#tools" ? path : "/admin" + path);
-  const groups: PortalGroup[] = visible.map(({ title, items }) => ({
-    title,
-    items: items.map(([path, label, icon]) => [toHref(path), label, icon, path === "/tasks" ? dueCount : 0]),
-  }));
+    pathname === "/admin"
+      ? "/admin"
+      : (groups
+          .flatMap((group) => group.items.map(([href]) => href))
+          .filter((href) => href !== "/admin" && (pathname === href || pathname.startsWith(href + "/")))
+          .sort((a, b) => b.length - a.length)[0] ?? "#tools");
   return (
     <PortalFrame
       home="/admin"
       name={name}
       role={superAdmin ? "Super admin" : "Administrator"}
       groups={groups}
-      selected={toHref(selected)}
+      selected={selected}
       shortcuts={[
         superAdmin ? ["/admin/staff", "Staff settings", Settings] : ["/account", "My account", Settings],
       ]}
@@ -229,13 +336,15 @@ export function PortalShell({
       }
       tools={
         <>
-          <Link href="/admin/tasks">Tasks & reminders</Link>
-          {tools.map((tool) => (
-            <Link href={tool.href} key={tool.href}>
-              {tool.title}
-              {tool.pro && <small>Pro</small>}
-            </Link>
-          ))}
+          <p className="ab-pin-help">Use the pins to choose what shows under Programs in your sidebar.</p>
+          <p className="ab-pin-error" role="alert">
+            {pinError && "That pin could not be saved. Try again."}
+          </p>
+          <div className="ab-all-tools">
+            {[{ href: "/admin/tasks", title: "Tasks & reminders" }, ...tools].map((tool) => (
+              <ToolTile key={tool.href} tool={tool} pinned={pins.includes(tool.href)} onPin={pin} />
+            ))}
+          </div>
         </>
       }
     >
