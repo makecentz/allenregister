@@ -28,6 +28,8 @@ export type RosterGroup = {
   week: RosterWeek;
   ageGroup: string | null;
   campers: RosterSourceRow[];
+  /** Families waiting for (or offered) a space, when loaded. */
+  waiting?: number;
 };
 
 export const NO_AGE_GROUP = "none";

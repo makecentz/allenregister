@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CAMP_AGE_GROUPS, formatDateRange } from "@/lib/camp";
+import { CAMP_AGE_GROUPS, CAMP_GROUP_CAPACITY, formatDateRange } from "@/lib/camp";
 import {
   CAMP_DAY_LABEL,
   CAMP_TIME_LABEL,
@@ -106,7 +106,10 @@ export function CampRosterSection({
                   <span>{formatDateRange(group.week.starts_on, group.week.ends_on)}</span>
                   <span>{CAMP_DAY_LABEL}</span>
                   <span>{CAMP_TIME_LABEL}</span>
-                  <span className="camp-roster-count">Students: {group.campers.length}</span>
+                  <span className="camp-roster-count">Students: {group.campers.length}
+                    {group.ageGroup ? ` of ${CAMP_GROUP_CAPACITY}` : ""}
+                    {group.waiting ? ` · ${group.waiting} waiting` : ""}
+                  </span>
                   <span>{aftercare}</span>
                   <Link
                     aria-label={`Print roster for ${rosterWeekLabel(group.week.title)}, ${ageGroupLabel(group.ageGroup)}`}

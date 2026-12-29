@@ -119,7 +119,7 @@ export async function POST(request: Request) {
             .eq("account_id", confirmedRegistration.account_id)
             .eq("catalog_item_id", confirmedRegistration.catalog_item_id)
             .eq("participant_id", confirmedRegistration.participant_id)
-            .eq("status", "offered");
+            .in("status", ["waiting", "offered"]);
           await sendPurchaseEmail(
             session,
             "Your Allens Lane registration is confirmed",

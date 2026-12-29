@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { joinWaitlistIfFull, waitlistMessage } from "@/lib/waitlist";
 import { participantProblem } from "@/lib/participant-validation";
 import {
   aftercarePriceCents,
@@ -39,7 +40,8 @@ function uploadedDocuments(formData: FormData) {
 }
 
 // Saves the camper as a household member, keeps their camp details on file,
-// records the waiver and creates one draft registration per chosen week.
+// records the waiver and creates one draft registration per chosen week. Weeks
+// where the camper's age group is full go to the waitlist instead.
 // Payment then happens on /camp/checkout through the usual Stripe checkout.
 export async function submitCampRegistration(
   _previous: CampFormState,
@@ -79,11 +81,6 @@ export async function submitCampRegistration(
     return { error: "One of the chosen camp weeks is no longer available. Please refresh and try again." };
   if (weeks.some((week) => !campRegistrationOpen(week.camp_seasons as { registration_open?: boolean } | null)))
     return { error: CAMP_REGISTRATION_CLOSED };
-  const waitlisted = weeks.find(
-    (week) => (week.metadata as Record<string, unknown> | null)?.availability === "waitlist",
-  );
-  if (waitlisted)
-    return { error: `${waitlisted.title} is full. Join its waitlist from the camp week's page instead.` };
 
   const documents = uploadedDocuments(formData);
   if (documents.some((entry) => !isCamperDocumentKind(entry.kind) || !camperDocumentPathOk(entry.path, user.sub)))
@@ -179,10 +176,28 @@ export async function submitCampRegistration(
   );
 
   const alreadyBooked: string[] = [];
+  const waitlisted: string[] = [];
+  const stillWaiting: string[] = [];
+  let toPay = 0;
   for (const week of weeks) {
     const wantsAftercare =
       aftercareIds.has(week.id) && aftercarePriceCents(week.metadata as Record<string, unknown>) > 0;
     const existing = byWeek.get(week.id);
+    if (!existing || existing.status === "draft") {
+      const space = await joinWaitlistIfFull(supabase, {
+        itemId: week.id,
+        title: week.title,
+        participantId: camperId,
+        accountEmail: user.email,
+        aftercare: wantsAftercare,
+      });
+      if (space.error) return { error: `We couldn't check for space in ${week.title}. Please try again.` };
+      if (space.result !== "open") {
+        (space.result === "waitlisted" ? waitlisted : stillWaiting).push(week.title);
+        continue;
+      }
+      toPay += 1;
+    }
     if (!existing) {
       const { error } = await supabase.from("registrations").insert({
         account_id: user.sub,
@@ -217,8 +232,24 @@ export async function submitCampRegistration(
     }
   }
 
-  const message = alreadyBooked.length
-    ? `Camper details saved. These weeks were already registered and were not changed: ${alreadyBooked.join(", ")}.`
-    : "Camper details saved. Pay for each camp week below to confirm your spot.";
-  redirect(`/camp/checkout?message=${encodeURIComponent(message)}`);
+  const waitlistNotes = [
+    waitlisted.length ? waitlistMessage(waitlisted) : null,
+    stillWaiting.length ? waitlistMessage(stillWaiting, true) : null,
+  ];
+  const message = [
+    "Camper details saved.",
+    ...waitlistNotes,
+    alreadyBooked.length
+      ? `These weeks were already registered and were not changed: ${alreadyBooked.join(", ")}.`
+      : null,
+    toPay ? "Pay for each camp week below to confirm your spot." : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const onlyWaitlist = !toPay && !alreadyBooked.length;
+  redirect(
+    onlyWaitlist
+      ? `/account?message=${encodeURIComponent(message)}#waitlists`
+      : `/camp/checkout?message=${encodeURIComponent(message)}`,
+  );
 }

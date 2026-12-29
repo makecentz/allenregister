@@ -33,8 +33,14 @@ export async function loadCampYearRosters(
     .select("id,status,aftercare,catalog_item_id,participant_id,participants(first_name,last_name)")
     .in("catalog_item_id", weeks.map((week) => week.id))
     .in("status", statuses);
+  const { data: waitlist } = await supabase
+    .from("waitlist_entries")
+    .select("catalog_item_id,participant_id")
+    .in("catalog_item_id", weeks.map((week) => week.id))
+    .in("status", ["waiting", "offered"]);
+  const waiting = (waitlist ?? []) as { catalog_item_id: string; participant_id: string }[];
   const regs = (registrations ?? []) as unknown as RegistrationRow[];
-  const participantIds = [...new Set(regs.map((row) => row.participant_id))];
+  const participantIds = [...new Set([...regs, ...waiting].map((row) => row.participant_id))];
   const { data: profiles } = participantIds.length
     ? await supabase
         .from("camper_profiles")
@@ -60,5 +66,13 @@ export async function loadCampYearRosters(
       parentPhone: profile?.guardian_phone ?? null,
     };
   });
-  return { weeks, groups: buildRosters(weeks, rows, CAMP_AGE_GROUPS, filter) };
+  const groups = buildRosters(weeks, rows, CAMP_AGE_GROUPS, filter).map((group) => ({
+    ...group,
+    waiting: waiting.filter(
+      (entry) =>
+        entry.catalog_item_id === group.week.id &&
+        (profileById.get(entry.participant_id)?.age_group ?? null) === group.ageGroup,
+    ).length,
+  }));
+  return { weeks, groups };
 }

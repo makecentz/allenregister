@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { escapeEmailHtml, sendTransactionalEmail } from "@/lib/email";
+import { notifyWaitlistRequest } from "@/lib/waitlist";
 import { createClient } from "@/lib/supabase/server";
 import {
   resolveAccountHolderParticipant,
@@ -79,12 +79,7 @@ export async function joinWaitlist(formData: FormData) {
     redirect(
       `/waitlist/${itemId}?error=${encodeURIComponent(error.code === "23505" ? "That participant is already on this waitlist." : error.message)}`,
     );
-  await sendTransactionalEmail({
-    to: "tara@allenslane.org",
-    subject: `Waitlist request: ${item.title}`,
-    html: `<p>A customer joined the waitlist for <strong>${escapeEmailHtml(item.title)}</strong>.</p><p>Account: ${escapeEmailHtml(user.email ?? "No email supplied")}</p><p>Participant: ${escapeEmailHtml(`${participant.id}`)}</p>`,
-    text: `A customer joined the waitlist for ${item.title}. Account: ${user.email ?? "No email supplied"}.`,
-  });
+  await notifyWaitlistRequest(item.title, user.email, participant.id);
   redirect("/account?message=You+have+been+added+to+the+waitlist.#waitlists");
 }
 

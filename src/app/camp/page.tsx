@@ -55,6 +55,7 @@ export default async function CampPage({
       priceCents: item.price_cents,
       aftercareCents: aftercarePriceCents(metadata),
       waitlistOnly: metadata.availability === "waitlist",
+      fullAgeGroups: [],
     };
   });
   const [featuredCamp] = camps;
@@ -66,9 +67,10 @@ export default async function CampPage({
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   let campers: HouseholdCamper[] = [];
+  let fullGroups: { catalog_item_id: string; age_group: string }[] = [];
   let guardianDefaults = { name: "", phone: "", email: "" };
   if (user && registrationOpen) {
-    const [{ data: participants }, { data: profiles }, { data: profile }, { data: documents }, { data: phoneOnFile }] = await Promise.all([
+    const [{ data: participants }, { data: profiles }, { data: profile }, { data: documents }, { data: phoneOnFile }, { data: full }, { data: offers }] = await Promise.all([
       supabase
         .from("participants")
         .select("id,first_name,last_name,birth_date,is_account_holder")
@@ -83,7 +85,14 @@ export default async function CampPage({
       supabase.from("profiles").select("full_name").eq("id", user.sub).maybeSingle(),
       supabase.from("camper_documents").select("participant_id,kind").eq("account_id", user.sub),
       supabase.rpc("my_phone_number"),
+      supabase.rpc("full_camp_groups"),
+      supabase
+        .from("waitlist_entries")
+        .select("participant_id,catalog_item_id")
+        .eq("account_id", user.sub)
+        .eq("status", "offered"),
     ]);
+    fullGroups = (full ?? []) as typeof fullGroups;
     const detailsById = new Map(
       ((profiles ?? []) as (CamperProfileRow & { updated_at: string })[]).map((row) => [
         row.participant_id,
@@ -99,6 +108,9 @@ export default async function CampPage({
       documentKinds: (documents ?? [])
         .filter((document) => document.participant_id === participant.id)
         .map((document) => document.kind),
+      offeredWeekIds: (offers ?? [])
+        .filter((offer) => offer.participant_id === participant.id)
+        .map((offer) => offer.catalog_item_id),
     }));
     const latest = profiles?.[0];
     const accountName = typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : "";
@@ -232,7 +244,12 @@ export default async function CampPage({
                   campers={campers}
                   guardianDefaults={guardianDefaults}
                   preselectedWeekId={preselectedWeekId}
-                  weeks={weeks}
+                  weeks={weeks.map((week) => ({
+                    ...week,
+                    fullAgeGroups: fullGroups
+                      .filter((entry) => entry.catalog_item_id === week.id)
+                      .map((entry) => entry.age_group),
+                  }))}
                 />
               ) : (
                 <div className="camp-signin">
