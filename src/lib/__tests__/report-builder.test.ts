@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cleanSpec, fieldsFor, formatCell, resultToCsv, specForRun, tableGroups, tableTitle, type SchemaTable } from "@/lib/report-builder";
+import { cleanSpec, fieldsFor, formatCell, humanize, resultToCsv, specForRun, startingSpec, tableGroups, tableTitle, type SchemaTable } from "@/lib/report-builder";
 
 const tables: SchemaTable[] = [
   {
@@ -29,6 +31,21 @@ describe("custom report builder", () => {
     ]);
     expect(tableGroups(tables)).toHaveLength(1);
     expect(tableTitle("catalog_items")).toBe("Catalog items");
+  });
+
+  it("starts the summer camp report with its columns filled in", () => {
+    const spec = startingSpec("report_camp_schedule");
+    expect(spec.columns.map((column) => column.label)).toEqual([
+      "Week", "Start Date", "End Date", "Group", "Number of Campers", "Weekly Theme", "AM", "PM", "Description", "Tuition",
+    ]);
+    // Every starting field exists in the database view.
+    const folder = join(process.cwd(), "supabase/migrations");
+    const file = readdirSync(folder).filter((name) => name.endsWith("_camp_schedule_report.sql")).at(-1)!;
+    const view = readFileSync(join(folder, file), "utf8");
+    for (const { field } of [...spec.columns, ...spec.filters]) expect(view).toContain(` as ${field}`);
+    expect(humanize("am_location")).toBe("AM location");
+    expect(startingSpec("registrations").columns).toEqual([]);
+    expect(formatCell(450, { label: "Tuition", type: "numeric(10,2)" })).toBe("$450.00");
   });
 
   it("cleans saved specs", () => {

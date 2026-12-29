@@ -18,6 +18,17 @@ The table menu starts with three ready-made tables (`20261227250000_customer_rep
 
 A detail added to `customer_details` later must also be added to `report_customers`; a database test checks this. The same goes for a new camp form question and `report_children`.
 
+## Summer camp report
+
+**Reports > Summer camp** opens the builder on the Summer camp schedule table with its columns filled in, ready to run: Week, Start Date, End Date, Group, Number of Campers, Weekly Theme, AM, PM, Description and Tuition. There is one row per camp week and age group (`20261229150000_camp_schedule_report.sql`).
+
+- **Number of Campers** counts paid campers. Campers with no age group get their own row.
+- **AM and PM** are the group's rooms from the location chart: one name if it is the same all week, otherwise a list by day.
+- **Weekly Theme, Description and Tuition** come from the camp week's own page in Admin > Summer camp.
+- Archived weeks are filtered out until you remove that filter. Camp year can be added as a column or filter.
+
+The age groups in this view must match `CAMP_AGE_GROUPS` in `src/lib/camp.ts`.
+
 ## Setup
 
 Run `supabase/migrations/20261217090000_custom_report_builder.sql` in Supabase. It adds the **Custom report builder** permission and gives it to every admin who already has **Reports**. The super user always has it and can grant or remove it on the Staff page.
