@@ -109,16 +109,22 @@ const READY_MADE: Record<string, string> = {
   report_class_history: "Classes and camp weeks taken (old and new)",
 };
 
+const CAMP_SCHEDULE = "report_camp_schedule";
+const CAMP_TABLES: Record<string, string> = {
+  [CAMP_SCHEDULE]: "Summer camp schedule (weeks, groups, rooms, tuition)",
+};
+
 export function tableTitle(name: string) {
-  return READY_MADE[name] ?? humanize(name);
+  return CAMP_TABLES[name] ?? READY_MADE[name] ?? humanize(name);
 }
 
 /** The table menu, split into the ready-made tables and all the others. */
 export function tableGroups(tables: SchemaTable[]) {
   const names = tables.map((table) => table.name);
   return [
+    { label: "Summer camp reports", names: Object.keys(CAMP_TABLES).filter((name) => names.includes(name)) },
     { label: "Customer reports", names: Object.keys(READY_MADE).filter((name) => names.includes(name)) },
-    { label: "All tables", names: names.filter((name) => !(name in READY_MADE)) },
+    { label: "All tables", names: names.filter((name) => !(name in READY_MADE) && !(name in CAMP_TABLES)) },
   ].filter((group) => group.names.length);
 }
 
@@ -148,6 +154,28 @@ export function fieldsFor(tables: SchemaTable[], tableName: string) {
 
 export function emptySpec(table = ""): ReportSpec {
   return { table, columns: [], filters: [], sort: [], limit: 500 };
+}
+
+/** What the builder shows when a table is picked. The camp schedule starts filled in and ready to run. */
+export function startingSpec(table: string): ReportSpec {
+  if (table !== CAMP_SCHEDULE) return emptySpec(table);
+  // No sort: the table is already in week, then age group order.
+  return {
+    ...emptySpec(table),
+    columns: [
+      { field: "week", label: "Week" },
+      { field: "start_date", label: "Start Date" },
+      { field: "end_date", label: "End Date" },
+      { field: "camp_group", label: "Group" },
+      { field: "campers", label: "Number of Campers" },
+      { field: "weekly_theme", label: "Weekly Theme" },
+      { field: "am_location", label: "AM" },
+      { field: "pm_location", label: "PM" },
+      { field: "description", label: "Description" },
+      { field: "tuition", label: "Tuition" },
+    ],
+    filters: [{ field: "week_status", op: "neq", value: "archived" }],
+  };
 }
 
 /** Keeps only well-formed parts of a spec, e.g. one loaded from a saved report. */
@@ -199,6 +227,8 @@ export function formatCell(value: unknown, column: { label: string; type: string
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number" && isCents(column.label) && !/\bcount\b/i.test(column.label))
     return (value / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+  if (typeof value === "number" && column.type === "numeric(10,2)")
+    return value.toLocaleString("en-US", { style: "currency", currency: "USD" });
   if (typeof value === "number") return value.toLocaleString("en-US");
   if (typeof value === "string" && /^timestamp/.test(column.type)) {
     const date = new Date(value);

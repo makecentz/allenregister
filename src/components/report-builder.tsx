@@ -8,7 +8,6 @@ import {
   AGG_OPTIONS,
   BUCKET_OPTIONS,
   columnKind,
-  emptySpec,
   fieldsFor,
   formatCell,
   tableGroups,
@@ -16,6 +15,7 @@ import {
   MAX_ROWS,
   OP_OPTIONS,
   resultToCsv,
+  startingSpec,
   type ReportColumn,
   type ReportFilter,
   type ReportResult,
@@ -81,19 +81,21 @@ export function ReportBuilder({
   initialReportId,
   initialResult = null,
   initialError = "",
+  initialTable = "",
 }: {
   tables: SchemaTable[];
   savedReports: SavedReport[];
   initialReportId: string | null;
   initialResult?: ReportResult | null;
   initialError?: string;
+  initialTable?: string;
 }) {
   const router = useRouter();
   const initial = savedReports.find((report) => report.id === initialReportId) ?? null;
   const [reportId, setReportId] = useState<string | null>(initial?.id ?? null);
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [spec, setSpec] = useState<ReportSpec>(initial?.spec ?? emptySpec());
+  const [spec, setSpec] = useState<ReportSpec>(initial?.spec ?? startingSpec(initialTable));
   const [result, setResult] = useState<ReportResult | null>(initialResult);
   const [ranName, setRanName] = useState(initial?.name ?? "");
   const [error, setError] = useState(initialError);
@@ -226,7 +228,7 @@ export function ReportBuilder({
             <select
               value={spec.table}
               onChange={(event) => {
-                setSpec({ ...emptySpec(event.target.value), limit: spec.limit });
+                setSpec({ ...startingSpec(event.target.value), limit: spec.limit });
                 setResult(null);
               }}
             >

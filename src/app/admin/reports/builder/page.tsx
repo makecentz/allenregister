@@ -10,14 +10,14 @@ export const instant = false;
 export default async function ReportBuilderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ report?: string | string[] }>;
+  searchParams: Promise<{ report?: string | string[]; table?: string | string[] }>;
 }) {
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const user = claimsData?.claims;
   if (!user) redirect("/login?next=/admin/reports/builder");
   await requirePagePermission(supabase, user.sub, "report_builder");
-  const { report } = await searchParams;
+  const { report, table } = await searchParams;
   const reportId = typeof report === "string" ? report : null;
 
   const [schema, saved] = await Promise.all([
@@ -47,6 +47,9 @@ export default async function ReportBuilderPage({
     updated_at: String(row.updated_at),
   }));
 
+  const tables = (schema.data ?? []) as SchemaTable[];
+  const initialTable = tables.find((candidate) => candidate.name === table)?.name ?? "";
+
   // Opening a saved report runs it straight away, so a link to it is ready to print.
   const opened = savedReports.find((saved) => saved.id === reportId) ?? null;
   let initialResult: ReportResult | null = null;
@@ -74,12 +77,13 @@ export default async function ReportBuilderPage({
         it as a PDF. Save reports you use often so anyone with report builder access can run them again.
       </p>
       <ReportBuilder
-        key={reportId ?? "new"}
-        tables={(schema.data ?? []) as SchemaTable[]}
+        key={reportId ?? `new-${initialTable}`}
+        tables={tables}
         savedReports={savedReports}
         initialReportId={opened?.id ?? null}
         initialResult={initialResult}
         initialError={initialError}
+        initialTable={initialTable}
       />
     </main>
   );
