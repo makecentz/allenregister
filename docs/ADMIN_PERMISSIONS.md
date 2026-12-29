@@ -12,6 +12,13 @@ There are two kinds of staff account:
 Every change to someone's access is written to the audit log (areas "Admin
 access" and "Admin permissions"), including who made it.
 
+## Getting to the staff dashboard
+
+Staff go to the staff dashboard when they sign in or set a new password,
+unless they were on their way to a specific page such as checkout, which they
+return to. Their personal account is still at `/account`, and **Staff
+dashboard** in its sidebar leads back.
+
 ## Setup
 
 1. In the Supabase SQL editor, run
