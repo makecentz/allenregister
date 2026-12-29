@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { aftercarePriceCents, formatDateRange } from "@/lib/camp";
+import { CampRegistrationSwitch } from "@/components/camp-registration-switch";
+import { aftercarePriceCents, campRegistrationOpen, formatDateRange } from "@/lib/camp";
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/staff-access";
 
@@ -15,7 +16,7 @@ export default async function AdminCampPage({ searchParams }: { searchParams: Pr
   if (!user) redirect("/login?next=/admin/camp");
   await requirePagePermission(supabase, user.sub, "catalog");
   const [{ data: years }, { data: weeks }] = await Promise.all([
-    supabase.from("camp_seasons").select("id,year,title,status").order("year", { ascending: false }),
+    supabase.from("camp_seasons").select("*").order("year", { ascending: false }),
     supabase
       .from("catalog_items")
       .select("id,title,status,starts_on,ends_on,price_cents,metadata,camp_season_id")
@@ -44,7 +45,7 @@ export default async function AdminCampPage({ searchParams }: { searchParams: Pr
       </header>
       {message ? <p className="admin-message">{message}</p> : null}
       {error ? <p className="form-error">{error}</p> : null}
-      <section className="admin-table">
+      <section className="admin-table camp-years-table">
         <div className="admin-table-head">
           <span>Camp year</span>
           <span>Status</span>
@@ -68,7 +69,10 @@ export default async function AdminCampPage({ searchParams }: { searchParams: Pr
                 </span>
                 <span>{formatDateRange(first, last) || "—"}</span>
                 <span>{list.length}</span>
-                <Link className="admin-home" href={`/admin/camp/years/${year.id}`}>Open</Link>
+                <div className="camp-year-actions">
+                  <CampRegistrationSwitch open={campRegistrationOpen(year)} seasonId={year.id} title={year.title} />
+                  <Link className="admin-home" href={`/admin/camp/years/${year.id}`}>Open</Link>
+                </div>
               </div>
             );
           })
