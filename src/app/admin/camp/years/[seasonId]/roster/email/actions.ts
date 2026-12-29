@@ -33,7 +33,7 @@ export async function emailCampRoster(formData: FormData) {
   const recipients = [...new Set([...chosen, ...extra])];
   if (!recipients.length) redirect(`${back}&error=${encodeURIComponent("Choose at least one person to email.")}`);
 
-  const { groups } = await loadCampYearRosters(supabase, seasonId, {
+  const { groups, times } = await loadCampYearRosters(supabase, seasonId, {
     weekId: week,
     ageGroup: group,
     includeUnpaid: include === "unpaid",
@@ -48,6 +48,7 @@ export async function emailCampRoster(formData: FormData) {
     formatDateRange(roster.week.starts_on, roster.week.ends_on),
     note,
     `${origin}/admin/camp/years/${seasonId}/roster?${query}`,
+    times,
   );
   const results = await Promise.all(recipients.map((to) => sendTransactionalEmail({ to, ...email })));
   const sent = results.filter((result) => result.delivered).length;

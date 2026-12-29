@@ -57,6 +57,7 @@ export default async function CampYearPage({
         </div>
         <div>
           <Link className="admin-home" href="/admin/camp">← Summer camp</Link>
+          <Link className="button" href={`/admin/camp/years/${seasonId}/locations`}>AM / PM locations</Link>
           <Link className="button button-primary" href={`/admin/camp/new?year=${seasonId}`}>Add week</Link>
         </div>
       </header>
@@ -94,7 +95,7 @@ export default async function CampYearPage({
           <p className="admin-empty">No weeks in this camp year yet. Use Add week to create the first one.</p>
         )}
       </section>
-      <CampRosterSection filter={{ week, group, include }} groups={roster.groups} seasonId={seasonId} weeks={roster.weeks} />
+      <CampRosterSection filter={{ week, group, include }} groups={roster.groups} times={roster.times} seasonId={seasonId} weeks={roster.weeks} />
       <h2 className="admin-section-title">Camp year details</h2>
       <p className="small-note">These details appear at the top of the public camp page while this is the current camp year.</p>
       <AdminCampYearForm action={updateCampYear} year={year as CampYear} />
