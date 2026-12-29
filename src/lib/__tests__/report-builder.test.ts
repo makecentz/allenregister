@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cleanSpec, fieldsFor, formatCell, resultToCsv, specForRun, startingSpec, tableGroups, tableTitle, type SchemaTable } from "@/lib/report-builder";
+import { cleanSpec, fieldsFor, formatCell, humanize, resultToCsv, specForRun, startingSpec, tableGroups, tableTitle, type SchemaTable } from "@/lib/report-builder";
 
 const tables: SchemaTable[] = [
   {
@@ -43,6 +43,7 @@ describe("custom report builder", () => {
     const file = readdirSync(folder).filter((name) => name.endsWith("_camp_schedule_report.sql")).at(-1)!;
     const view = readFileSync(join(folder, file), "utf8");
     for (const { field } of [...spec.columns, ...spec.filters]) expect(view).toContain(` as ${field}`);
+    expect(humanize("am_location")).toBe("AM location");
     expect(startingSpec("registrations").columns).toEqual([]);
     expect(formatCell(450, { label: "Tuition", type: "numeric(10,2)" })).toBe("$450.00");
   });

@@ -97,7 +97,7 @@ export function columnKind(type: string): ColumnKind {
 
 /** "catalog_items" -> "Catalog items", "participant_id" -> "Participant". */
 export function humanize(name: string) {
-  const words = name.replace(/_id$/, "").replace(/_/g, " ").trim();
+  const words = name.replace(/_id$/, "").replace(/_/g, " ").replace(/^(am|pm) /, (half) => half.toUpperCase()).trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
