@@ -52,6 +52,7 @@ export default async function AdminCampPage({ searchParams }: { searchParams: Pr
           <span>Dates</span>
           <span>Weeks</span>
           <span>Action</span>
+          <span className="sr-only">Registration</span>
         </div>
         {years?.length ? (
           years.map((year) => {
@@ -69,10 +70,8 @@ export default async function AdminCampPage({ searchParams }: { searchParams: Pr
                 </span>
                 <span>{formatDateRange(first, last) || "—"}</span>
                 <span>{list.length}</span>
-                <div className="camp-year-actions">
-                  <CampRegistrationSwitch open={campRegistrationOpen(year)} seasonId={year.id} title={year.title} />
-                  <Link className="admin-home" href={`/admin/camp/years/${year.id}`}>Open</Link>
-                </div>
+                <Link className="admin-home" href={`/admin/camp/years/${year.id}`}>Open</Link>
+                <CampRegistrationSwitch open={campRegistrationOpen(year)} seasonId={year.id} title={year.title} />
               </div>
             );
           })
