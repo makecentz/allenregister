@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   resolveAccountHolderParticipant,
 } from "@/lib/participants";
+import { joinWaitlistIfFull, waitlistMessage } from "@/lib/waitlist";
 import { participantProblem } from "@/lib/participant-validation";
 import { ACCOUNT_HOLDER_PARTICIPANT_ID } from "@/lib/participant-constants";
 
@@ -37,7 +38,7 @@ export async function startRegistration(formData: FormData) {
 
   const { data: item } = await supabase
     .from("catalog_items")
-    .select("id,price_cents,item_type")
+    .select("id,title,price_cents,item_type")
     .eq("id", catalogItemId)
     .eq("status", "published")
     .in("item_type", ["class", "camp"])
@@ -102,10 +103,11 @@ export async function startRegistration(formData: FormData) {
       );
   }
 
+  let aftercare = false;
   if (waitlistEntryId) {
     const { data: waitlistEntry } = await supabase
       .from("waitlist_entries")
-      .select("id")
+      .select("*")
       .eq("id", waitlistEntryId)
       .eq("account_id", user.sub)
       .eq("catalog_item_id", item.id)
@@ -116,7 +118,33 @@ export async function startRegistration(formData: FormData) {
       redirect(
         `/register/${catalogItemId}?error=This+waitlist+offer+is+no+longer+available.`,
       );
+    aftercare = waitlistEntry.aftercare === true;
   }
+
+  // Camp groups are limited by age group, so the camp form has to come first.
+  if (item.item_type === "camp") {
+    const { data: camper } = await supabase
+      .from("camper_profiles")
+      .select("age_group")
+      .eq("participant_id", participant.id)
+      .maybeSingle();
+    if (!camper?.age_group) redirect(`/camp?week=${item.id}#register`);
+  }
+
+  // A full class or camp group goes to the waitlist instead.
+  const space = await joinWaitlistIfFull(supabase, {
+    itemId: item.id,
+    title: item.title,
+    participantId: participant.id,
+    accountEmail: user.email,
+    aftercare,
+  });
+  if (space.error)
+    redirect(`/register/${catalogItemId}?error=${encodeURIComponent(space.error)}`);
+  if (space.result !== "open")
+    redirect(
+      `/account?message=${encodeURIComponent(waitlistMessage([item.title], space.result === "already_waiting"))}#waitlists`,
+    );
 
   const { error } = await supabase
     .from("registrations")
@@ -125,6 +153,7 @@ export async function startRegistration(formData: FormData) {
       catalog_item_id: item.id,
       participant_id: participant.id,
       price_cents: item.price_cents,
+      aftercare,
       status: "draft",
     });
   if (error)

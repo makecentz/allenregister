@@ -7,6 +7,7 @@ import { CamperDocumentUploads } from "@/components/camper-document-uploads";
 import {
   CAMP_MAX_AGE,
   CAMP_AGE_GROUPS,
+  CAMP_GROUP_CAPACITY,
   CAMP_MIN_AGE,
   EMPTY_CAMPER_DETAILS,
   GENDERS,
@@ -24,6 +25,7 @@ export type CampWeekOption = {
   priceCents: number;
   aftercareCents: number;
   waitlistOnly: boolean;
+  fullAgeGroups: string[];
 };
 
 export type HouseholdCamper = {
@@ -33,6 +35,7 @@ export type HouseholdCamper = {
   birthDate: string | null;
   details: CamperDetails | null;
   documentKinds: string[];
+  offeredWeekIds: string[];
 };
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -67,7 +70,7 @@ export function CampRegistrationForm({
   const [selectedWeeks, setSelectedWeeks] = useState<Set<string>>(
     () =>
       new Set(
-        weeks.some((week) => week.id === preselectedWeekId && !week.waitlistOnly)
+        weeks.some((week) => week.id === preselectedWeekId)
           ? [preselectedWeekId as string]
           : [],
       ),
@@ -99,14 +102,21 @@ export function CampRegistrationForm({
     (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setDetails((current) => ({ ...current, [key]: event.target.value }));
 
+  const selectedCamper = campers.find((entry) => entry.id === camperId);
+  // Full for this camper: the week is waitlist only or their age group has no
+  // space, unless staff have offered them one. The server checks again.
+  const isFull = (week: CampWeekOption) =>
+    !selectedCamper?.offeredWeekIds.includes(week.id) &&
+    (week.waitlistOnly || week.fullAgeGroups.includes(details.ageGroup));
+  const waitlistCount = weeks.filter((week) => selectedWeeks.has(week.id) && isFull(week)).length;
+  const payCount = selectedWeeks.size - waitlistCount;
   const total = weeks.reduce(
     (sum, week) =>
-      selectedWeeks.has(week.id)
+      selectedWeeks.has(week.id) && !isFull(week)
         ? sum + week.priceCents + (aftercareWeeks.has(week.id) ? week.aftercareCents : 0)
         : sum,
     0,
   );
-  const selectedCamper = campers.find((entry) => entry.id === camperId);
 
   return (
     <form action={formAction} className="camp-form">
@@ -231,16 +241,17 @@ export function CampRegistrationForm({
         </legend>
         <p className="small-note">
           Choose every week your camper will attend. Each week can add aftercare (3:30–5:30 PM).
+          Each age group has {CAMP_GROUP_CAPACITY} spaces a week. If a group is full, we&apos;ll add your camper to its waitlist.
         </p>
         <div className="camp-weeks">
           {weeks.map((week) => {
             const checked = selectedWeeks.has(week.id);
+            const full = isFull(week);
             return (
               <div className={`camp-week${checked ? " is-selected" : ""}`} key={week.id}>
                 <label className="camp-week-main">
                   <input
                     checked={checked}
-                    disabled={week.waitlistOnly}
                     name="weekIds"
                     onChange={(event) => {
                       setSelectedWeeks(toggle(selectedWeeks, week.id, event.target.checked));
@@ -256,13 +267,15 @@ export function CampRegistrationForm({
                       {week.schedule}
                     </small>
                   </span>
-                  <b>{week.waitlistOnly ? "Full" : formatCents(week.priceCents)}</b>
+                  <b>{full ? "Full" : formatCents(week.priceCents)}</b>
                 </label>
-                {week.waitlistOnly ? (
-                  <Link className="camp-week-extra" href={`/camp/${week.slug}`}>
-                    This week is full. Join the waitlist →
-                  </Link>
-                ) : week.aftercareCents > 0 && checked ? (
+                {full ? (
+                  <p className="camp-week-extra">
+                    {week.waitlistOnly ? "This week is" : `Ages ${details.ageGroup} are`} full.{" "}
+                    {checked ? "Your camper will join the waitlist. No payment is due." : "Choose it to join the waitlist."}
+                  </p>
+                ) : null}
+                {week.aftercareCents > 0 && checked ? (
                   <label className="camp-week-extra check-label">
                     <input
                       checked={aftercareWeeks.has(week.id)}
@@ -420,13 +433,18 @@ export function CampRegistrationForm({
         ) : null}
         <div className="camp-total">
           <span>
-            {selectedWeeks.size} week{selectedWeeks.size === 1 ? "" : "s"} selected
+            {payCount} week{payCount === 1 ? "" : "s"} selected
+            {waitlistCount ? ` · ${waitlistCount} on the waitlist` : ""}
           </span>
           <strong>{formatCents(total)}</strong>
         </div>
-        <p className="small-note">Next you&apos;ll pay for each week through secure checkout.</p>
+        <p className="small-note">
+          {payCount || !waitlistCount
+            ? "Next you'll pay for each week through secure checkout."
+            : "You won't pay anything now. We'll contact you if a space opens."}
+        </p>
         <button className="button button-primary" disabled={pending || !selectedWeeks.size}>
-          {pending ? "Saving…" : "Continue to payment"}
+          {pending ? "Saving…" : payCount || !waitlistCount ? "Continue to payment" : "Join the waitlist"}
         </button>
       </div>
     </form>

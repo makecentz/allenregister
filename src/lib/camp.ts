@@ -64,6 +64,10 @@ export const CAMP_MAX_AGE = 12;
 // Camp groups children by age for rosters.
 export const CAMP_AGE_GROUPS = ["5-6", "7-8", "9-10", "11-12"];
 
+// Campers each age group can hold in one week. The database enforces this;
+// keep camp_group_capacity() the same.
+export const CAMP_GROUP_CAPACITY = 15;
+
 export const GENDERS = ["Girl", "Boy", "Non-binary", "Prefer not to say"];
 
 // Last full grade the camper finished (K through 6th).

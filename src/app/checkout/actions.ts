@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe";
+import { joinWaitlistIfFull, waitlistMessage } from "@/lib/waitlist";
 import {
   isPaymentPlanOption,
   paymentPlanAvailable,
@@ -149,6 +150,32 @@ export async function beginRegistrationCheckout(formData: FormData) {
     { p_registration_id: registrationId },
   );
   const held = Array.isArray(heldRows) ? heldRows[0] : null;
+  // The last space went to someone else since this was saved: add the family
+  // to the waitlist instead.
+  if (holdError && /reached capacity|waitlist only/i.test(holdError.message)) {
+    const { data: draft } = await supabase
+      .from("registrations")
+      .select("catalog_item_id,participant_id,aftercare,catalog_items(title)")
+      .eq("id", registrationId)
+      .eq("account_id", user.sub)
+      .maybeSingle();
+    if (draft) {
+      const title = (draft.catalog_items as { title?: string } | null)?.title ?? "This offering";
+      const space = await joinWaitlistIfFull(supabase, {
+        itemId: draft.catalog_item_id,
+        title,
+        participantId: draft.participant_id,
+        accountEmail: user.email,
+        aftercare: draft.aftercare,
+      });
+      if (space.result === "waitlisted" || space.result === "already_waiting") {
+        const message = encodeURIComponent(waitlistMessage([title], space.result === "already_waiting"));
+        redirect(
+          returnTo === "camp" ? `/camp/checkout?message=${message}` : `/account?message=${message}#waitlists`,
+        );
+      }
+    }
+  }
   if (holdError || !held)
     redirect(
       `${returnPath}?error=${encodeURIComponent(holdError?.message ?? "This registration is not available for checkout.")}`,

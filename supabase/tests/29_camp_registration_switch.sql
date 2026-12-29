@@ -2,6 +2,8 @@
 -- for its weeks, and nothing else.
 insert into participants (id, account_id, first_name, last_name, birth_date) values
   ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'Kid', 'A', '2019-05-01');
+insert into camper_profiles (participant_id, account_id, age_group, guardian_name, guardian_phone, emergency_name, emergency_phone) values
+  ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', '7-8', 'Parent A', '2155550101', 'Grandma A', '2155550199');
 insert into catalog_items (id, item_type, status, slug, title, price_cents) values
   ('10000000-0000-0000-0000-000000000003', 'class', 'published', 'pottery', 'Pottery', 30000);
 create function pg_temp.week(n int) returns uuid language sql security definer as
