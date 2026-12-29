@@ -381,7 +381,16 @@ export type CampYear = {
   camp_day_text: string | null;
   beforecare_text: string | null;
   aftercare_text: string | null;
+  registration_open?: boolean;
 };
+
+export const CAMP_REGISTRATION_CLOSED = "Summer camp registration is not open right now.";
+
+// Staff turn registration off per camp year. Weeks without a camp year, and
+// databases that don't have the switch yet, stay open.
+export function campRegistrationOpen(year: { registration_open?: boolean } | null | undefined) {
+  return year?.registration_open !== false;
+}
 
 export const CAMP_YEAR_COLUMNS =
   "id,year,title,page_title,page_subtitle,status,short_description,description,image_path,location,camp_day_text,beforecare_text,aftercare_text";

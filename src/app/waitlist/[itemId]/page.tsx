@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { SiteFrame } from "@/components/site-frame";
+import { campRegistrationOpen } from "@/lib/camp";
 import { formatPrice } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
 import { joinWaitlist } from "@/app/waitlist/actions";
@@ -21,12 +22,15 @@ export default async function WaitlistPage({
   const supabase = await createClient();
   const { data: item } = await supabase
     .from("catalog_items")
-    .select("id,title,item_type,short_description,location,price_cents")
+    .select("id,slug,title,item_type,short_description,location,price_cents,camp_seasons(*)")
     .eq("id", itemId)
     .eq("status", "published")
     .in("item_type", ["class", "camp"])
     .maybeSingle();
   if (!item) notFound();
+  // While camp registration is off, the week's own page explains that.
+  if (!error && !campRegistrationOpen(item.camp_seasons as { registration_open?: boolean } | null))
+    redirect(`/camp/${item.slug}`);
   const { data: claimsData } = await supabase.auth.getClaims();
   if (!claimsData?.claims) redirect(`/signup?next=/waitlist/${itemId}`);
   const [{ data: participants }, { data: profile }] = await Promise.all([

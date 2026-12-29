@@ -7,6 +7,8 @@ import { participantProblem } from "@/lib/participant-validation";
 import {
   aftercarePriceCents,
   campAgeProblem,
+  CAMP_REGISTRATION_CLOSED,
+  campRegistrationOpen,
   camperDetailsFromForm,
   camperDetailsProblem,
   camperDetailsToRow,
@@ -69,12 +71,14 @@ export async function submitCampRegistration(
 
   const { data: weeks } = await supabase
     .from("catalog_items")
-    .select("id,title,price_cents,metadata,starts_on")
+    .select("id,title,price_cents,metadata,starts_on,camp_seasons(*)")
     .in("id", weekIds)
     .eq("item_type", "camp")
     .eq("status", "published");
   if (!weeks || weeks.length !== weekIds.length)
     return { error: "One of the chosen camp weeks is no longer available. Please refresh and try again." };
+  if (weeks.some((week) => !campRegistrationOpen(week.camp_seasons as { registration_open?: boolean } | null)))
+    return { error: CAMP_REGISTRATION_CLOSED };
   const waitlisted = weeks.find(
     (week) => (week.metadata as Record<string, unknown> | null)?.availability === "waitlist",
   );

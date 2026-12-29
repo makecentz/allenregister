@@ -353,6 +353,26 @@ export async function updateCampYear(formData: FormData) {
   redirect(`/admin/camp/years/${id}?message=Camp+year+saved`);
 }
 
+export async function setCampRegistration(formData: FormData) {
+  const id = text(formData, "seasonId");
+  if (!id) redirect("/admin/camp");
+  const open = text(formData, "open") === "yes";
+  const supabase = await requireStaff("/admin/camp", "catalog");
+  const { data, error } = await supabase
+    .from("camp_seasons")
+    .update({ registration_open: open, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("title")
+    .maybeSingle();
+  if (error || !data)
+    redirect(`/admin/camp?error=${encodeURIComponent(error?.message ?? "Camp year not found.")}`);
+  revalidatePath("/camp", "layout");
+  revalidatePath("/admin/camp");
+  redirect(
+    `/admin/camp?message=${encodeURIComponent(`Registration for ${data.title} is ${open ? "on" : "off"}.`)}`,
+  );
+}
+
 function productPayload(
   formData: FormData,
   existingMetadata: Record<string, unknown> = {},

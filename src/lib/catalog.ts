@@ -43,8 +43,8 @@ export async function getPublishedClassBySlug(slug: string) {
 
 export async function getPublishedCampBySlug(slug: string) {
   const supabase = await createClient();
-  const { data } = await supabase.from("catalog_items").select("id,slug,item_type,title,short_description,description,audience,starts_on,ends_on,location,capacity,price_cents,inventory_quantity,image_path,metadata").eq("item_type", "camp").eq("status", "published").eq("slug", slug).maybeSingle();
-  return data as CatalogItem | null;
+  const { data } = await supabase.from("catalog_items").select("id,slug,item_type,title,short_description,description,audience,starts_on,ends_on,location,capacity,price_cents,inventory_quantity,image_path,metadata,camp_seasons(*)").eq("item_type", "camp").eq("status", "published").eq("slug", slug).maybeSingle();
+  return data as (CatalogItem & { camp_seasons: { registration_open?: boolean } | null }) | null;
 }
 
 export async function getPublishedProductBySlug(slug: string) {

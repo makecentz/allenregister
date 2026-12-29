@@ -8,7 +8,7 @@ import {
 import { formatPrice, getPublishedCatalogItems } from "@/lib/catalog";
 import {
   aftercarePriceCents,
-  CAMP_YEAR_COLUMNS,
+  campRegistrationOpen,
   DEFAULT_CAMP_PAGE_SUBTITLE,
   DEFAULT_CAMP_PAGE_TITLE,
   CAMPER_PROFILE_COLUMNS,
@@ -33,13 +33,14 @@ export default async function CampPage({
   const supabase = await createClient();
   const [allCamps, { data: campYears }, { data: weekYears }] = await Promise.all([
     getPublishedCatalogItems("camp"),
-    supabase.from("camp_seasons").select(CAMP_YEAR_COLUMNS).eq("status", "published"),
+    supabase.from("camp_seasons").select("*").eq("status", "published"),
     supabase.from("catalog_items").select("id,camp_season_id").eq("item_type", "camp").eq("status", "published"),
   ]);
   // Show the current camp year's details and only its weeks.
   const campYear = currentCampYear((campYears ?? []) as CampYear[]);
   const yearOf = new Map((weekYears ?? []).map((row) => [row.id, row.camp_season_id as string | null]));
   const camps = campYear ? allCamps.filter((item) => yearOf.get(item.id) === campYear.id) : allCamps;
+  const registrationOpen = campRegistrationOpen(campYear);
   const weeks: CampWeekOption[] = camps.map((item) => {
     const metadata = (item.metadata ?? {}) as Record<string, unknown>;
     return {
@@ -66,7 +67,7 @@ export default async function CampPage({
   const user = claimsData?.claims;
   let campers: HouseholdCamper[] = [];
   let guardianDefaults = { name: "", phone: "", email: "" };
-  if (user) {
+  if (user && registrationOpen) {
     const [{ data: participants }, { data: profiles }, { data: profile }, { data: documents }, { data: phoneOnFile }] = await Promise.all([
       supabase
         .from("participants")
@@ -132,9 +133,18 @@ export default async function CampPage({
               {campYear.short_description ? <p>{campYear.short_description}</p> : null}
               <p><strong>{formatPrice(lowestPrice)} per week</strong></p>
               <div className="camp-feature-actions">
-                <Link className="button button-primary" href="/camp#register">
-                  Register a camper
-                </Link>
+                {registrationOpen ? (
+                  <Link className="button button-primary" href="/camp#register">
+                    Register a camper
+                  </Link>
+                ) : (
+                  <>
+                    <p className="camp-closed-note">Registration is not open right now.</p>
+                    <Link className="button button-primary" href="/camp#weeks">
+                      See the camp weeks
+                    </Link>
+                  </>
+                )}
               </div>
             </div>
           </section>
@@ -178,7 +188,33 @@ export default async function CampPage({
             <span>{campYear?.aftercare_text || "3:30 – 5:30 PM · weekly option"}</span>
           </div>
         </section>
-        {weeks.length ? (
+        {weeks.length && !registrationOpen ? (
+          <section className="camp-weeks-info" id="weeks">
+            <p className="eyebrow">Camp weeks</p>
+            <h2>What&apos;s happening each week</h2>
+            <p>Registration is not open right now. Here is what we have planned.</p>
+            <ul className="camp-week-list">
+              {weeks.map((week, index) => {
+                const about = camps[index].description || camps[index].short_description;
+                const theme = (camps[index].metadata as { theme?: string } | null)?.theme;
+                return (
+                  <li key={week.id}>
+                    <h3>
+                      <Link href={`/camp/${week.slug}`}>{week.title}</Link>
+                    </h3>
+                    {week.schedule ? <strong>{week.schedule}</strong> : null}
+                    {theme ? <span>{theme}</span> : null}
+                    <span>
+                      {formatPrice(week.priceCents)}
+                      {week.aftercareCents ? ` · Aftercare ${formatPrice(week.aftercareCents)}` : ""}
+                    </span>
+                    {about ? <p>{about}</p> : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : weeks.length ? (
           <>
             <section className="camp-register" id="register">
               <div className="camp-register-intro">

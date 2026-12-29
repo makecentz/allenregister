@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   resolveAccountHolderParticipant,
 } from "@/lib/participants";
+import { CAMP_REGISTRATION_CLOSED, campRegistrationOpen } from "@/lib/camp";
 import { ACCOUNT_HOLDER_PARTICIPANT_ID } from "@/lib/participant-constants";
 
 function value(formData: FormData, name: string) {
@@ -29,12 +30,14 @@ export async function joinWaitlist(formData: FormData) {
 
   const { data: item } = await supabase
     .from("catalog_items")
-    .select("id,title")
+    .select("id,title,camp_seasons(*)")
     .eq("id", itemId)
     .eq("status", "published")
     .in("item_type", ["class", "camp"])
     .maybeSingle();
   if (!item) redirect("/classes");
+  if (!campRegistrationOpen(item.camp_seasons as { registration_open?: boolean } | null))
+    redirect(`/waitlist/${itemId}?error=${encodeURIComponent(CAMP_REGISTRATION_CLOSED)}`);
 
   const profileName =
     typeof user.user_metadata?.full_name === "string"
