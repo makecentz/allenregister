@@ -1,7 +1,8 @@
-import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
+import { GroupLocationsTable } from "@/components/group-locations-table";
 import { PrintButton } from "@/components/print-button";
-import { formatDateRange } from "@/lib/camp";
+import { SheetBrand } from "@/components/sheet-brand";
+import { CAMP_GROUP_CAPACITY, formatDateRange } from "@/lib/camp";
 import { ageGroupLabel, rosterWeekLabel } from "@/lib/camp-roster";
 import { loadCampYearRosters } from "@/lib/camp-roster-data";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +12,9 @@ import "./roster-print.css";
 export const instant = false;
 
 const DAYS = ["M", "TU", "WED", "THU", "FRI"];
-const BLANK_ROWS = 3;
+// Room to write in late sign-ups, up to a full group so the sheet stays on
+// one page.
+const blankRows = (campers: number) => Math.max(0, Math.min(3, CAMP_GROUP_CAPACITY - campers));
 
 // Printable sign-in sheets: one landscape page per camp week and age group,
 // with drop-off and pick-up boxes for each day and a notes column.
@@ -31,7 +34,7 @@ export default async function CampRosterPrintPage({
   await requirePagePermission(supabase, user.sub, ["catalog", "attendance"]);
   const { data: year } = await supabase.from("camp_seasons").select("id,title").eq("id", seasonId).maybeSingle();
   if (!year) notFound();
-  const { groups } = await loadCampYearRosters(supabase, seasonId, {
+  const { groups, times } = await loadCampYearRosters(supabase, seasonId, {
     weekId: week || undefined,
     ageGroup: group || undefined,
     includeUnpaid: include === "unpaid",
@@ -51,16 +54,17 @@ export default async function CampRosterPrintPage({
       {groups.length ? (
         groups.map((sheet) => (
           <section className="roster-sheet" key={`${sheet.week.id}-${sheet.ageGroup ?? "none"}`}>
-            <div className="roster-sheet-brand">
-              <Image alt="Allens Lane Art Center" height={295} loading="eager" src="/allens-lane-art-center-logo.png" unoptimized width={475} />
-              <div>
-                <strong>Allens Lane Art Center</strong>
-                <span>601 W Allens Lane · Philadelphia, PA 19119</span>
-                <span>tara@allenslane.org</span>
-              </div>
-              <span className="roster-sheet-year">{year.title}</span>
-            </div>
-            <table>
+            <SheetBrand title={year.title} />
+            {sheet.locations ? <GroupLocationsTable locations={sheet.locations} times={times} /> : null}
+            <table className="roster-signin">
+              <colgroup>
+                <col className="roster-day" span={10} />
+                <col style={{ width: "13%" }} />
+                <col style={{ width: "12%" }} />
+                <col style={{ width: "7%" }} />
+                <col style={{ width: "8.5%" }} />
+                <col />
+              </colgroup>
               <thead>
                 <tr className="roster-title-row">
                   <th colSpan={15}>
@@ -88,7 +92,7 @@ export default async function CampRosterPrintPage({
                 </tr>
               </thead>
               <tbody>
-                {[...sheet.campers, ...Array.from({ length: BLANK_ROWS }, () => null)].map((camper, index) => (
+                {[...sheet.campers, ...Array.from({ length: blankRows(sheet.campers.length) }, () => null)].map((camper, index) => (
                   <tr key={camper?.registrationId ?? `blank-${index}`}>
                     {DAYS.map((day) => (
                       <td className="roster-dropoff roster-box" key={`d-${day}`} />

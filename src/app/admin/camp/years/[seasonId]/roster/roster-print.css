@@ -33,6 +33,29 @@
   font-weight: 800;
   margin-left: auto;
 }
+.roster-sheet .group-locations {
+  margin-bottom: 8px;
+}
+.roster-sheet .group-locations :is(th, td) {
+  padding: 3px 6px;
+  text-align: center;
+}
+.roster-sheet .group-locations small {
+  color: inherit;
+}
+.roster-sheet .class-chart-names td {
+  vertical-align: top;
+}
+.roster-sheet .class-chart-names ol {
+  margin: 0;
+  padding-left: 1.5em;
+}
+.roster-sheet .class-chart td {
+  text-align: center;
+}
+.roster-sheet table + .class-chart-names {
+  margin-top: 12px;
+}
 .roster-sheet table {
   border-collapse: collapse;
   font: 11px/1.3 Arial, sans-serif;
@@ -65,12 +88,9 @@
   background: #00b0f0;
 }
 .roster-sheet .roster-day {
-  width: 3.2%;
+  width: 5.3%;
 }
-.roster-sheet .roster-note {
-  width: 16%;
-}
-.roster-sheet tbody td {
+.roster-sheet .roster-signin tbody td {
   height: 34px;
 }
 .roster-sheet tbody td.roster-box {
@@ -93,6 +113,7 @@
   .roster-sheet {
     break-after: page;
     margin: 0;
+    padding-right: 1px;
   }
   .roster-sheet:last-child {
     break-after: auto;
@@ -104,6 +125,9 @@
   }
   .roster-sheet thead {
     display: table-header-group;
+  }
+  .roster-sheet .roster-signin tbody td {
+    height: 32px;
   }
   .roster-sheet tr {
     break-inside: avoid;

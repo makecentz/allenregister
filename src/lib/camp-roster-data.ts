@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CAMP_AGE_GROUPS } from "@/lib/camp";
+import { loadCampLocations } from "@/lib/camp-location-data";
+import { chartForWeek, groupLocations } from "@/lib/camp-locations";
 import { buildRosters, type RosterSourceRow, type RosterWeek } from "@/lib/camp-roster";
 
 type RegistrationRow = {
@@ -18,6 +20,7 @@ export async function loadCampYearRosters(
   seasonId: string,
   filter: { weekId?: string; ageGroup?: string; includeUnpaid?: boolean; includeEmpty?: boolean },
 ) {
+  const { charts, times } = await loadCampLocations(supabase, seasonId);
   const { data: weekRows } = await supabase
     .from("catalog_items")
     .select("id,title,starts_on,ends_on,status")
@@ -26,7 +29,7 @@ export async function loadCampYearRosters(
     .neq("status", "archived")
     .order("starts_on", { ascending: true, nullsFirst: false });
   const weeks = (weekRows ?? []) as RosterWeek[];
-  if (!weeks.length) return { weeks, groups: [] };
+  if (!weeks.length) return { weeks, groups: [], times };
   const statuses = filter.includeUnpaid ? ["confirmed", "pending_payment", "draft"] : ["confirmed"];
   const { data: registrations } = await supabase
     .from("registrations")
@@ -73,6 +76,9 @@ export async function loadCampYearRosters(
         entry.catalog_item_id === group.week.id &&
         (profileById.get(entry.participant_id)?.age_group ?? null) === group.ageGroup,
     ).length,
+    locations: group.ageGroup
+      ? groupLocations(chartForWeek(charts, group.week.id).assignments, group.ageGroup)
+      : undefined,
   }));
-  return { weeks, groups };
+  return { weeks, groups, times };
 }

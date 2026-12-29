@@ -1,3 +1,5 @@
+import { CAMP_WEEKDAYS, DEFAULT_CAMP_TIMES, type CampTimes, type GroupLocations } from "@/lib/camp-locations";
+
 // Builds camp rosters: one group per camp week and age group, campers sorted
 // by last name. Pure, so it can be unit tested.
 
@@ -30,6 +32,8 @@ export type RosterGroup = {
   campers: RosterSourceRow[];
   /** Families waiting for (or offered) a space, when loaded. */
   waiting?: number;
+  /** Where the group is each morning and afternoon, when loaded. */
+  locations?: GroupLocations;
 };
 
 export const NO_AGE_GROUP = "none";
@@ -72,7 +76,8 @@ export function buildRosters(
 export function rosterCsv(groups: RosterGroup[]) {
   const value = (text: string | null | undefined) => `"${String(text ?? "").replaceAll('"', '""')}"`;
   const lines = [
-    ["Week", "Dates", "Age group", "Child's name", "Parent's name", "Parent's phone", "Aftercare", "Status"].map(value).join(","),
+    ["Week", "Dates", "Age group", "Child's name", "Parent's name", "Parent's phone", "Aftercare", "Status",
+      ...CAMP_WEEKDAYS.flatMap((day) => [`${day} AM location`, `${day} PM location`])].map(value).join(","),
   ];
   for (const group of groups) {
     for (const camper of group.campers) {
@@ -86,6 +91,7 @@ export function rosterCsv(groups: RosterGroup[]) {
           camper.parentPhone,
           camper.aftercare ? "Yes" : "No",
           camper.status.replace("_", " "),
+          ...CAMP_WEEKDAYS.flatMap((_, day) => [group.locations?.am[day], group.locations?.pm[day]]),
         ]
           .map(value)
           .join(","),
@@ -99,7 +105,7 @@ const escapeHtml = (value: string) =>
   value.replace(/[&<>'"]/g, (character) => `&#${character.charCodeAt(0)};`);
 
 // The roster as an email: a heading line, then one row per camper.
-export function rosterEmail(group: RosterGroup, dates: string, note: string, printUrl: string) {
+export function rosterEmail(group: RosterGroup, dates: string, note: string, printUrl: string, times: CampTimes = DEFAULT_CAMP_TIMES) {
   const heading = `${rosterWeekLabel(group.week.title)} · ${dates} · ${ageGroupLabel(group.ageGroup)}`;
   const rows = group.campers.map((camper) => ({
     child: `${camper.childFirstName} ${camper.childLastName}`.trim(),
@@ -107,11 +113,25 @@ export function rosterEmail(group: RosterGroup, dates: string, note: string, pri
     phone: camper.parentPhone ?? "",
     note: camper.aftercare ? "Aftercare" : "",
   }));
+  const places = group.locations
+    ? ([["AM", times.am, group.locations.am], ["PM", times.pm, group.locations.pm]] as const)
+    : [];
   const cell = 'style="border:1px solid #ccc;padding:6px 8px;text-align:left"';
   const html = [
     `<h2 style="font-family:Arial,sans-serif">Camp roster: ${escapeHtml(heading)}</h2>`,
     note ? `<p style="font-family:Arial,sans-serif">${escapeHtml(note).replace(/\n/g, "<br>")}</p>` : "",
     `<p style="font-family:Arial,sans-serif">${CAMP_TIME_LABEL}, ${CAMP_DAY_LABEL} · ${rows.length} camper${rows.length === 1 ? "" : "s"}</p>`,
+    ...(places.length
+      ? [
+          `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px;margin-bottom:16px">`,
+          `<tr><th ${cell}>Location</th>${CAMP_WEEKDAYS.map((day) => `<th ${cell}>${day}</th>`).join("")}</tr>`,
+          ...places.map(
+            ([label, time, days]) =>
+              `<tr><th ${cell}>${label} (${escapeHtml(time)})</th>${days.map((day) => `<td ${cell}>${escapeHtml(day ?? "Not set")}</td>`).join("")}</tr>`,
+          ),
+          `</table>`,
+        ]
+      : []),
     `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">`,
     `<tr><th ${cell}>Child's name</th><th ${cell}>Parent's name</th><th ${cell}>Age group</th><th ${cell}>Parent's phone</th><th ${cell}>Note</th></tr>`,
     ...rows.map(
@@ -125,6 +145,10 @@ export function rosterEmail(group: RosterGroup, dates: string, note: string, pri
     `Camp roster: ${heading}`,
     ...(note ? [note] : []),
     `${CAMP_TIME_LABEL}, ${CAMP_DAY_LABEL} · ${rows.length} camper${rows.length === 1 ? "" : "s"}`,
+    ...places.map(
+      ([label, time, days]) =>
+        `${label} location (${time}): ${days.map((day, index) => `${CAMP_WEEKDAYS[index]} ${day ?? "not set"}`).join(", ")}`,
+    ),
     "",
     ...rows.map((row) => [row.child, row.parent, row.phone, row.note].filter(Boolean).join(" · ")),
     "",

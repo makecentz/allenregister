@@ -803,7 +803,8 @@ export async function toggleRegistrationAttendance(formData: FormData) {
           attended_on: attendedOn,
           recorded_by: claims?.claims?.sub,
         },
-        { onConflict: "registration_id,attended_on" },
+        // Staff can add and remove attendance rows, not update them.
+        { onConflict: "registration_id,attended_on", ignoreDuplicates: true },
       )
     : await supabase
         .from("registration_attendance")

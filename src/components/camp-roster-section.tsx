@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { CAMP_AGE_GROUPS, CAMP_GROUP_CAPACITY, formatDateRange } from "@/lib/camp";
+import { CAMP_LOCATIONS_TITLE, GroupLocationsTable } from "@/components/group-locations-table";
+import { locationSummary, type CampTimes } from "@/lib/camp-locations";
 import {
   CAMP_DAY_LABEL,
   CAMP_TIME_LABEL,
@@ -17,11 +19,13 @@ export function CampRosterSection({
   seasonId,
   weeks,
   groups,
+  times,
   filter,
 }: {
   seasonId: string;
   weeks: RosterWeek[];
   groups: RosterGroup[];
+  times: CampTimes;
   filter: { week?: string; group?: string; include?: string };
 }) {
   const query = new URLSearchParams(
@@ -69,6 +73,13 @@ export function CampRosterSection({
         >
           Print all / Save PDF
         </Link>
+        <Link
+          className="button"
+          href={`/admin/camp/years/${seasonId}/class-chart${filter.week ? `?week=${filter.week}` : ""}`}
+          target="_blank"
+        >
+          Class charts
+        </Link>
         <a className="button" download href={`/admin/camp/years/${seasonId}/roster/export${query ? `?${query}` : ""}`}>
           Export all
         </a>
@@ -81,6 +92,7 @@ export function CampRosterSection({
             <span>Dates</span>
             <span>Days</span>
             <span>Time</span>
+            <span>{CAMP_LOCATIONS_TITLE}</span>
             <span>Enrolled</span>
             <span>Aftercare</span>
             <span>Roster</span>
@@ -106,6 +118,16 @@ export function CampRosterSection({
                   <span>{formatDateRange(group.week.starts_on, group.week.ends_on)}</span>
                   <span>{CAMP_DAY_LABEL}</span>
                   <span>{CAMP_TIME_LABEL}</span>
+                  <span className="camp-roster-places">
+                    {group.locations ? (
+                      <>
+                        <span><b>AM</b> {locationSummary(group.locations.am)}</span>
+                        <span><b>PM</b> {locationSummary(group.locations.pm)}</span>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </span>
                   <span className="camp-roster-count">Students: {group.campers.length}
                     {group.ageGroup ? ` of ${CAMP_GROUP_CAPACITY}` : ""}
                     {group.waiting ? ` · ${group.waiting} waiting` : ""}
@@ -138,6 +160,7 @@ export function CampRosterSection({
                     <SendIcon />
                   </Link>
                 </summary>
+                {group.locations ? <GroupLocationsTable locations={group.locations} times={times} /> : null}
                 {group.campers.length ? (
                   <div className="camp-roster-campers">
                     <div className="camp-roster-campers-head">
