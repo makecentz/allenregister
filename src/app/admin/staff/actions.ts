@@ -40,6 +40,32 @@ async function saveAccess(userId: string, formData: FormData, done: string) {
   go("message", done);
 }
 
+export type AccountMatch = { id: string; name: string; email: string };
+
+export async function searchAdminAccounts(input: string): Promise<AccountMatch[]> {
+  const term = typeof input === "string" ? input.trim().toLowerCase().slice(0, 254) : "";
+  if (term.length < 2) return [];
+  const { supabase } = await requireSuperAdmin(BACK);
+  // Reuse the permission-checked customer search. It also searches phone numbers,
+  // guardians and secondary addresses, so only return matches on the login or name.
+  const { data, error } = await supabase
+    .rpc("find_customer_accounts", { p_search: term })
+    .select("account_id,full_name,email,is_staff")
+    .eq("is_staff", false);
+  if (error || !Array.isArray(data)) throw new Error("Account search unavailable");
+  const matches: AccountMatch[] = [];
+  for (const row of data) {
+    if (row.is_staff || !row.email || !row.account_id) continue;
+    const email = row.email.trim().toLowerCase();
+    const name = row.full_name?.trim() ?? "";
+    if (email.includes(term) || name.toLowerCase().includes(term))
+      matches.push({ id: row.account_id, name, email });
+  }
+  const rank = ({ email, name }: AccountMatch) =>
+    email === term ? 0 : email.startsWith(term) ? 1 : name.toLowerCase().startsWith(term) ? 2 : 3;
+  return matches.sort((a, b) => rank(a) - rank(b) || a.email.localeCompare(b.email)).slice(0, 7);
+}
+
 export async function addAdmin(formData: FormData) {
   const email = text(formData, "email").toLowerCase();
   if (!email) go("error", "Enter the email address of an existing account.");
@@ -52,6 +78,16 @@ export async function addAdmin(formData: FormData) {
     );
   if (!found)
     go("error", "That email does not belong to an account yet. Ask them to sign up first, then add them here.");
+  const selectedId = text(formData, "selectedAccountId");
+  if (selectedId && selectedId !== found)
+    go("error", "This address has changed since you selected it. Please find the account again.");
+  const { data: existingRole, error: roleError } = await supabase
+    .from("staff_roles")
+    .select("role")
+    .eq("user_id", found)
+    .maybeSingle();
+  if (roleError) go("error", "Could not check current staff access. Please try again.");
+  if (existingRole) go("error", "This account is already on staff. Use Change access under Current access.");
   await saveAccess(found as string, formData, `${email} now has admin access.`);
 }
 

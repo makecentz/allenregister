@@ -13,30 +13,6 @@ function withMessage(path: string, key: "error" | "message", message: string) {
   return `${path}?${key}=${encodeURIComponent(message)}`;
 }
 
-function safeNext(formData: FormData) {
-  const next = value(formData, "next");
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/account";
-}
-
-export async function signUp(formData: FormData) {
-  const email = value(formData, "email");
-  const password = value(formData, "password");
-  const fullName = value(formData, "fullName");
-  const next = safeNext(formData);
-  if (!email || password.length < 8) redirect(withMessage("/signup", "error", "Use a valid email and a password of at least 8 characters."));
-  if (value(formData, "legalAccepted") !== "yes") redirect(withMessage("/signup", "error", "Please accept the Terms of Use and Privacy Policy to create an account."));
-
-  const supabase = await createClient();
-  const origin = (await headers()).get("origin") ?? "";
-  const { error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: { data: { full_name: fullName }, emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(next)}` },
-  });
-  if (error) redirect(withMessage("/signup", "error", error.message));
-  redirect(withMessage("/login", "message", "Check your email to confirm your account."));
-}
-
 export async function sendPasswordReset(formData: FormData) {
   const supabase = await createClient();
   const origin = (await headers()).get("origin") ?? "";

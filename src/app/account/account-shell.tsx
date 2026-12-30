@@ -143,6 +143,41 @@ export function AccountShell({ name, staffRole, member, reminders, records, view
     () => null,
   );
   const selected = items.find(([href]) => href === hash)?.[0] ?? "#dashboard";
+  // A customer may be waiting here while a super admin grants access.
+  // Leave personal forms and staff deliberately viewing My account alone.
+  useEffect(() => {
+    if (staffRole || selected !== "#dashboard") return;
+    const controller = new AbortController();
+    let pending = false;
+    function viewingDashboard() {
+      return !controller.signal.aborted && !document.hidden &&
+        (!window.location.hash || window.location.hash === "#dashboard");
+    }
+    async function checkAccess() {
+      if (pending || !viewingDashboard()) return;
+      pending = true;
+      try {
+        const response = await fetch("/account/access", { cache: "no-store", signal: controller.signal });
+        if (response.ok && (await response.json()).dashboard === "/admin" && viewingDashboard()) {
+          window.location.replace("/admin");
+        }
+      } catch {
+        // Navigating away or temporarily offline. Keep the existing page.
+      } finally {
+        pending = false;
+      }
+    }
+    const timer = window.setInterval(checkAccess, 30_000);
+    window.addEventListener("focus", checkAccess);
+    document.addEventListener("visibilitychange", checkAccess);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", checkAccess);
+      document.removeEventListener("visibilitychange", checkAccess);
+    };
+  }, [staffRole, selected]);
+
   const main = useRef<HTMLElement>(null);
   const previous = useRef(selected);
   useEffect(() => {
