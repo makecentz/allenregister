@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { requestPasswordReset } from "@/lib/password-reset";
 import { redirect } from "next/navigation";
 import { isPermission } from "@/lib/permissions";
 import { requireSuperAdmin } from "@/lib/staff-access";
@@ -132,11 +132,13 @@ export async function sendAdminPasswordReset(formData: FormData) {
   const { data: email, error } = await supabase.rpc("record_staff_password_reset", { p_user_id: userId });
   if (error)
     go("error", error.code === "PGRST202" ? NEEDS_UPDATE : error.message);
-  const origin = (await headers()).get("origin") ?? "";
-  const { error: sendError } = await supabase.auth.resetPasswordForEmail(String(email), {
-    redirectTo: `${origin}/auth/confirm?next=/update-password`,
-  });
-  if (sendError) go("error", `The reset email could not be sent: ${sendError.message}`);
+  const sent = await requestPasswordReset(supabase, String(email).trim().toLowerCase(), null, "staff").catch(
+    () => "unavailable",
+  );
+  if (sent === "limited")
+    go("error", "Several links have already been requested. Please wait before sending another.");
+  if (sent !== "sent")
+    go("error", "We couldn’t send the link. Ask them to use Forgot password on the sign-in page.");
   go("message", `Password reset email sent to ${email}. The link lets them choose a new password.`);
 }
 

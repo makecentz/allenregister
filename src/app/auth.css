@@ -373,3 +373,23 @@ input {
 .call-office .sign-out-button {
   justify-self: start;
 }
+
+.auth-page:has(.password-card) {
+  width: min(100%, 35rem);
+}
+.password-card h1 {
+  font-size: clamp(2.35rem, 8vw, 3.5rem);
+  text-wrap: balance;
+}
+.password-card p:not(.eyebrow) {
+  margin-top: 1rem;
+  overflow-wrap: anywhere;
+}
+.password-card input {
+  width: 100%;
+  min-width: 0;
+}
+.password-card button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
