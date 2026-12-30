@@ -1,0 +1,103 @@
+.staff-search-picker {
+  position: relative;
+  max-width: 36rem;
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+}
+.staff-search-control {
+  position: relative;
+}
+.staff-search-control > svg,
+.staff-search-clear {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--dim);
+}
+.staff-search-control > svg {
+  left: 14px;
+  pointer-events: none;
+}
+.staff-search-clear {
+  right: 6px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+}
+.staff-search-clear:hover {
+  background: #f1ebfb;
+  color: var(--purple);
+}
+.ab-shell .admin-form .staff-search-picker .staff-search-control input[type="email"] {
+  width: 100%;
+  font-size: 16px;
+  font-weight: 500;
+  padding: 12px 43px;
+}
+.staff-search-hint {
+  min-height: 1.4em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.staff-search-hint:has(svg) {
+  color: #1c654d;
+  font-weight: 650;
+}
+.staff-search-menu {
+  position: absolute;
+  z-index: 8;
+  inset: calc(100% + 5px) 0 auto;
+  border-radius: 16px;
+  padding: 6px;
+  background: white;
+  box-shadow: var(--lift);
+  border: 1px solid var(--line);
+  max-height: min(345px, 44dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  animation: ab-enter 0.18s var(--ease);
+}
+.staff-search-menu[hidden] {
+  display: none;
+}
+.staff-search-menu ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.staff-search-menu p {
+  padding: 12px;
+  font-size: 14px;
+  color: var(--dim);
+  margin: 0;
+}
+.staff-search-menu li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-radius: 11px;
+  padding: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.staff-search-menu li:hover,
+.staff-search-menu li[aria-selected="true"] {
+  background: #f2ecfc;
+  color: var(--purple);
+}
+.staff-search-menu li strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.staff-search-menu li > span:last-child span {
+  color: var(--dim);
+}

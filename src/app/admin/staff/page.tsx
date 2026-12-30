@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminEmailPicker } from "./admin-email-picker";
 import {
   addAdmin,
   removeAdmin,
@@ -271,13 +272,10 @@ export default async function StaffPage({
           </div>
         </div>
         <form className="admin-form staff-form" action={addAdmin}>
-          <label>
-            Email of an existing Allens Lane account
-            <input autoComplete="off" name="email" required type="email" />
-          </label>
+          <AdminEmailPicker />
           <p className="admin-row-note">
-            They need to sign up on the site first. Next time they sign in,
-            they will see an Admin link with only what you allow.
+            We don’t verify email addresses at signup. Check with the person that this is their account
+            before granting access.
           </p>
           <PermissionFields granted={[]} idPrefix="new" role="admin" />
           <button className="button button-primary">Add admin</button>
